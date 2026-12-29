@@ -212,3 +212,92 @@ def test_free_places_pass_any_price_filter(located_room, monkeypatch):
     ids = {c["place_id"] for c in data["cards"]}
     assert "p-thai-free" in ids
     assert "p-thai-expensive" not in ids  # $$$$ correctly still filtered
+
+
+def install_one_place_per_cuisine(monkeypatch):
+    """Stub Google with one restaurant per cuisine; returns cuisines searched."""
+    cuisine_for = {types[0]: c for c, types in places.CUISINE_PLACE_TYPES.items()}
+    searched = []
+
+    def fake_http(url, method="GET", body=None, headers=None):
+        if "searchNearby" in url:
+            cuisine = cuisine_for[body["includedTypes"][0]]
+            searched.append(cuisine)
+            return {"places": [fake_place(f"p-{cuisine}", cuisine, body["includedTypes"])]}
+        return {"photoUri": "https://lh3.googleusercontent.com/photo123"}
+
+    monkeypatch.setattr(places, "_http_json", fake_http)
+    return searched
+
+
+def swipe_left(code, member_id, place_id):
+    load_handler("record_swipe")(
+        make_event(body={"room_code": code, "place_id": place_id, "direction": "left"},
+                   member_id=member_id), None)
+
+
+def test_every_liked_cuisine_is_reached(located_room, monkeypatch):
+    code, member_a, member_b = located_room
+    searched = install_one_place_per_cuisine(monkeypatch)
+    everything = list(places.CUISINE_PLACE_TYPES)
+    save_prefs(code, member_a, everything)
+    save_prefs(code, member_b, everything)
+
+    shown = []
+    deck = body_of(get_cards(code, member_a))
+    assert len(searched) == 6  # cost control: only the first round so far
+
+    while deck["cards"]:
+        assert len(shown) < len(everything), "deck never ends"
+        shown += [c["place_id"] for c in deck["cards"]]
+        assert deck["has_more"] is (len(shown) < len(everything))
+        for card in deck["cards"]:
+            swipe_left(code, member_a, card["place_id"])
+        deck = body_of(get_cards(code, member_a))
+
+    assert sorted(shown) == sorted(f"p-{c}" for c in everything)
+    assert deck["has_more"] is False
+
+
+def test_partners_search_cuisines_in_the_same_mixed_order(located_room, monkeypatch):
+    code, member_a, member_b = located_room
+    install_one_place_per_cuisine(monkeypatch)
+    everything = list(places.CUISINE_PLACE_TYPES)
+    save_prefs(code, member_a, everything)
+    save_prefs(code, member_b, everything)
+
+    first_a = {c["place_id"] for c in body_of(get_cards(code, member_a))["cards"]}
+    first_b = {c["place_id"] for c in body_of(get_cards(code, member_b))["cards"]}
+    assert first_a == first_b
+
+    # Order varies by room instead of always starting at the top of the alphabet
+    load_handler("get_cards")
+    from conftest import _module_cache
+    app = _module_cache["get_cards"]
+    orders = set()
+    for other in ("EATS-AAAA", "EATS-BBBB", "EATS-CCCC"):
+        monkeypatch.setattr(app, "query_pk", lambda *_a, **_k: [{"cuisines_liked": everything}])
+        orders.add(tuple(app._choose_cuisines(other)[0]))
+    assert len(orders) == 3
+    assert tuple(sorted(everything)) not in orders
+
+
+def test_excluded_places_are_skipped_and_move_on_to_more_cuisines(located_room, monkeypatch):
+    code, member_a, member_b = located_room
+    searched = install_one_place_per_cuisine(monkeypatch)
+    liked = list(places.CUISINE_PLACE_TYPES)[:7]
+    save_prefs(code, member_a, liked)
+    save_prefs(code, member_b, liked)
+
+    first = [c["place_id"] for c in body_of(get_cards(code, member_a))["cards"]]
+    assert len(first) == 6
+
+    # None of these swipes have been saved, but the phone already has the cards
+    resp = load_handler("get_cards")(
+        make_event(path_params={"code": code}, member_id=member_a,
+                   query={"exclude": ",".join(first)}), None)
+    data = body_of(resp)
+    assert len(data["cards"]) == 1
+    assert data["cards"][0]["place_id"] not in first
+    assert data["has_more"] is False
+    assert sorted(searched) == sorted(liked)

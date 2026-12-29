@@ -24,9 +24,9 @@ How each finding was checked:
 
 ### A. Fix before the first deploy
 
-- [ ] **A1. Address "Set" button runs off the screen** [R]
-- [ ] **A2. The last few restaurants are shown twice** [R]
-- [ ] **A3. Only 6 cuisines are ever searched, picked alphabetically** [R]
+- [x] **A1. Address "Set" button runs off the screen** [R]
+- [x] **A2. The last few restaurants are shown twice** [R]
+- [x] **A3. Only 6 cuisines are ever searched, picked alphabetically** [R]
 - [ ] **A4. Leaving a room locks you out of it for good** [R]
 - [ ] **A5. 1-mile search can return places 3 miles away** [R]
 - [ ] **A6. A Google outage looks like "You've seen every spot nearby!"** [R]

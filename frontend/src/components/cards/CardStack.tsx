@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useRef, useState } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SwipeCard } from './SwipeCard';
 import { useCards } from '../../hooks/useCards';
@@ -17,24 +17,20 @@ interface CardStackProps {
 
 export function CardStack({ onSwipe, triggerRef, onCardTap, onError }: CardStackProps) {
   const navigate = useNavigate();
-  const { cards, isLoading, hasMore, fetchCards, removeTopCard } = useCards();
+  const { cards, hasMore, loadFailed, fetchCards, removeTopCard } = useCards();
   const hasFetched = useRef(false);
-  const [fetchError, setFetchError] = useState(false);
 
   useEffect(() => {
     if (!hasFetched.current) {
       hasFetched.current = true;
       fetchCards().catch(() => {
-        setFetchError(true);
         onError?.('Failed to load restaurants. Check your connection.');
       });
     }
   }, [fetchCards, onError]);
 
   const handleRetry = useCallback(() => {
-    setFetchError(false);
     fetchCards().catch(() => {
-      setFetchError(true);
       onError?.('Still unable to load restaurants. Try again later.');
     });
   }, [fetchCards, onError]);
@@ -62,7 +58,7 @@ export function CardStack({ onSwipe, triggerRef, onCardTap, onError }: CardStack
     };
   }, [triggerRef]);
 
-  if (isLoading && cards.length === 0) {
+  if (cards.length === 0 && hasMore && !loadFailed) {
     return (
       <div className="card-stack card-stack--loading">
         <div className="card-stack__skeleton">
@@ -83,7 +79,7 @@ export function CardStack({ onSwipe, triggerRef, onCardTap, onError }: CardStack
     );
   }
 
-  if (fetchError && cards.length === 0) {
+  if (loadFailed && cards.length === 0) {
     return (
       <div className="card-stack card-stack--empty">
         <svg className="card-stack__error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="40" height="40">
@@ -98,7 +94,7 @@ export function CardStack({ onSwipe, triggerRef, onCardTap, onError }: CardStack
     );
   }
 
-  if (cards.length === 0 && !hasMore) {
+  if (cards.length === 0) {
     return (
       <div className="card-stack card-stack--empty">
         <p className="card-stack__empty-title">You've seen every spot nearby!</p>

@@ -191,7 +191,7 @@ groups later is a config change (`max_members`), not a migration.
 | GET | `/rooms/{code}` | reused |
 | PUT | `/rooms/{code}/location` | **new** — set lat/lng or address (server geocodes), radius |
 | POST | `/rooms/{code}/preferences` | payload becomes cuisines + price levels |
-| GET | `/cards/{code}` | **rewritten** — nearby search by room location × liked cuisines × price, cached, exclusion-filtered, ranked |
+| GET | `/cards/{code}` | **rewritten** — nearby search by room location × liked cuisines × price, cached, exclusion-filtered, ranked. Searches 6 cuisines at a time and moves on when those run out; `?exclude=` lists places the phone already holds |
 | POST | `/swipe` | key/field swap (`place_id`), generalized match check |
 | GET | `/matches/{code}` | reused + snapshot refresh |
 | PATCH | `/matches/{code}/{place_id}` | `visited` instead of `watched` |

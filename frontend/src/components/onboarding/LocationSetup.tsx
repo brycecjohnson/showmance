@@ -69,20 +69,27 @@ export function LocationSetup({
     setError(null);
   };
 
+  // Text in the address box wins over an earlier choice, so Continue works
+  // without pressing Set first. (Picking GPS clears the box.)
+  const typedAddress = address.trim();
+  const effective: PendingLocation | null = typedAddress
+    ? { kind: 'address', address: typedAddress }
+    : pending;
+
   const handleSubmit = async () => {
-    if (!pending) return;
+    if (!effective) return;
     setSaving(true);
     setError(null);
     try {
       const params: SetLocationParams =
-        pending.kind === 'gps'
+        effective.kind === 'gps'
           // Always pass the label through: for a fresh GPS pull it's
           // "Current location" anyway; for an unchanged (radius-only) edit
           // it preserves whatever label — GPS or geocoded address — the
           // room already had, instead of the backend defaulting to
           // "Current location" and clobbering a real address name.
-          ? { lat: pending.lat, lng: pending.lng, label: pending.label, radius_m: radiusM }
-          : { address: pending.address, radius_m: radiusM };
+          ? { lat: effective.lat, lng: effective.lng, label: effective.label, radius_m: radiusM }
+          : { address: effective.address, radius_m: radiusM };
       await onSubmit(params);
     } catch {
       setError("Couldn't save your location. Try again.");
@@ -90,8 +97,12 @@ export function LocationSetup({
     }
   };
 
+  // Confirm the earlier choice only while it is what Continue would submit
+  const pendingAddress = pending?.kind === 'address' ? pending.address : null;
   const pendingLabel =
-    pending?.kind === 'gps' ? pending.label : pending?.kind === 'address' ? pending.address : null;
+    !typedAddress || typedAddress === pendingAddress
+      ? (pending?.kind === 'gps' ? pending.label : pendingAddress)
+      : null;
 
   return (
     <div className="location-setup">
@@ -105,7 +116,7 @@ export function LocationSetup({
         disabled={locating}
         fullWidth
         size="lg"
-        variant={pending?.kind === 'gps' ? 'primary' : 'secondary'}
+        variant={effective?.kind === 'gps' ? 'primary' : 'secondary'}
       >
         {locating ? (
           <Spinner size="sm" />
@@ -167,7 +178,7 @@ export function LocationSetup({
 
       <Button
         onClick={handleSubmit}
-        disabled={!pending || saving}
+        disabled={!effective || saving}
         fullWidth
         size="lg"
       >
