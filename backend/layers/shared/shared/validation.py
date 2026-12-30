@@ -6,7 +6,7 @@ import uuid
 from typing import Optional
 
 
-ROOM_CODE_PATTERN = re.compile(r"^EATS-[A-Z0-9]{4}$")
+ROOM_CODE_PATTERN = re.compile(r"^EATS-[A-Z0-9]{6}$")
 
 # Google place_id: opaque token, typically ~27 chars starting with ChIJ but
 # not guaranteed — validate charset and length only.
@@ -59,7 +59,7 @@ def get_partner_id(event: dict) -> Optional[str]:
 
 
 def is_valid_room_code(code: str) -> bool:
-    """Check if a room code matches the EATS-XXXX pattern."""
+    """Check if a room code matches the EATS-XXXXXX pattern."""
     return bool(code and ROOM_CODE_PATTERN.match(code))
 
 

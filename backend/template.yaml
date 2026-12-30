@@ -95,6 +95,11 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: $default
+      # Applies to the whole API. Two people swiping stay far below this; it
+      # slows down anyone guessing room codes or burning the Google allowance.
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
       CorsConfiguration:
         AllowOrigins:
           - '*'
@@ -206,7 +211,9 @@ Resources:
       FunctionName: forkd-get-cards
       Handler: app.handler
       CodeUri: functions/get_cards/
-      Timeout: 20
+      # Up to 26 Google calls, 10 at a time. More memory also means more CPU
+      Timeout: 29
+      MemorySize: 512
       Role: !GetAtt LambdaExecutionRole.Arn
       Events:
         Api:
@@ -237,7 +244,8 @@ Resources:
       FunctionName: forkd-get-matches
       Handler: app.handler
       CodeUri: functions/get_matches/
-      Timeout: 15
+      Timeout: 29
+      MemorySize: 512
       Role: !GetAtt LambdaExecutionRole.Arn
       Events:
         Api:

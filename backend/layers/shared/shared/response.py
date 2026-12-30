@@ -37,3 +37,8 @@ def not_found(message: str = "Not found") -> dict:
 
 def server_error(message: str = "Internal server error") -> dict:
     return error(message, status_code=500)
+
+
+def unavailable(message: str = "Restaurant data is unavailable right now") -> dict:
+    """Google failed or the monthly allowance is spent; retrying may work."""
+    return error(message, status_code=503)

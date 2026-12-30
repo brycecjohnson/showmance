@@ -1,7 +1,6 @@
 """POST /rooms — Create a new room and return room code + first member ID."""
 
-import random
-import string
+import secrets
 import uuid
 from datetime import datetime, timezone
 
@@ -10,10 +9,13 @@ from shared.response import created, server_error
 from shared.validation import parse_body
 
 
+# No 0/O or 1/I, because people read these out loud
+CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
 def _generate_room_code() -> str:
-    """Generate a room code in the format EATS-XXXX (4 uppercase alphanumeric)."""
-    chars = string.ascii_uppercase + string.digits
-    suffix = "".join(random.choices(chars, k=4))
+    """Generate a room code in the format EATS-XXXXXX."""
+    suffix = "".join(secrets.choice(CODE_CHARS) for _ in range(6))
     return f"EATS-{suffix}"
 
 
@@ -24,7 +26,7 @@ def _generate_unique_room_code(max_attempts: int = 10) -> str:
         existing = get_item(f"ROOM#{code}", "METADATA")
         if existing is None:
             return code
-    # Extremely unlikely to exhaust attempts with 36^4 = 1.6M combinations
+    # Extremely unlikely to exhaust attempts with 32^6 = 1 billion combinations
     raise RuntimeError("Failed to generate unique room code")
 
 

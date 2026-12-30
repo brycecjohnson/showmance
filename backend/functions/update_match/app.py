@@ -17,7 +17,7 @@ from shared.validation import (
 def handler(event, context):
     code = get_path_param(event, "code")
     if not code or not is_valid_room_code(code):
-        return error("Invalid room code. Expected format: EATS-XXXX")
+        return error("Invalid room code. Expected format: EATS-XXXXXX")
 
     place_id = get_path_param(event, "place_id")
     if not is_valid_place_id(place_id):
@@ -68,7 +68,6 @@ def handler(event, context):
 
         return success({
             "place_id": updated.get("place_id", place_id),
-            "name": updated.get("name", ""),
             "visited": updated.get("visited", visited),
             "visited_at": updated.get("visited_at"),
         })

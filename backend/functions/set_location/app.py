@@ -7,7 +7,7 @@ Either member can update it; the deck derives from the room's current location.
 """
 
 from shared.dynamo import get_item, update_item
-from shared.response import success, error, not_found, server_error
+from shared.response import success, error, not_found, server_error, unavailable
 from shared.validation import (
     get_path_param, get_partner_id, parse_body,
     is_valid_room_code, is_valid_lat_lng, is_valid_radius, is_member,
@@ -18,7 +18,7 @@ from shared import places
 def handler(event, context):
     code = get_path_param(event, "code")
     if not code or not is_valid_room_code(code):
-        return error("Invalid room code. Expected format: EATS-XXXX")
+        return error("Invalid room code. Expected format: EATS-XXXXXX")
 
     member_id = get_partner_id(event)
     if not member_id:
@@ -91,6 +91,9 @@ def handler(event, context):
             "radius_m": radius_m,
         })
 
+    except places.PlacesUnavailable as e:
+        print(f"Error looking up address: {e}")
+        return unavailable("Address lookup is unavailable right now. Try again, or use your location.")
     except Exception as e:
         print(f"Error setting location: {e}")
         return server_error("Failed to set location")

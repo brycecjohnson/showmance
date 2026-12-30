@@ -2,27 +2,12 @@
 
 from conftest import load_handler, make_event, body_of
 
-CARD_SNAPSHOT = {
-    "name": "Terra Rossa",
-    "photo_url": "https://photos.example/terra.jpg",
-    "rating": 4.6,
-    "price_level": 3,
-    "cuisines": ["Italian"],
-    "address": "412 Congress Ave",
-    "lat": 30.2663,
-    "lng": -97.7431,
-    "maps_url": "https://maps.google.com/?q=terra",
-}
-
-
-def swipe(code, member_id, place_id, direction, extra=None):
+def swipe(code, member_id, place_id, direction):
     handler = load_handler("record_swipe")
     body = {
         "room_code": code,
         "place_id": place_id,
         "direction": direction,
-        **CARD_SNAPSHOT,
-        **(extra or {}),
     }
     return handler(make_event(body=body, member_id=member_id), None)
 
@@ -35,16 +20,10 @@ def test_couple_match_requires_both_right(room, table):
 
     resp = body_of(swipe(code, member_b, "place-1", "right"))
     assert resp["matched"] is True
-    assert resp["match"]["place_id"] == "place-1"
-    assert resp["match"]["name"] == "Terra Rossa"
 
     match = table.get_item(Key={"PK": f"ROOM#{code}", "SK": "MATCH#restaurant#place-1"})["Item"]
     assert match["GSI1PK"] == f"ROOM#{code}#MATCHES#restaurant"
     assert match["visited"] is False
-    assert match["snapshot_at"] == match["matched_at"]
-    # Floats are stringified for DynamoDB
-    assert match["rating"] == "4.6"
-    assert match["cuisines"] == ["Italian"]
 
 
 def test_left_swipes_never_match(room, table):
@@ -77,7 +56,6 @@ def test_couples_room_does_not_auto_match_before_partner_joins(table):
 
     resp = body_of(swipe(code, member_a, "place-lonely", "right"))
     assert resp["matched"] is False
-    assert "match" not in resp
 
     # Once the partner joins and also swipes right, it matches normally
     join = load_handler("join_room")
@@ -110,3 +88,22 @@ def test_swipe_validation(room):
 
     resp = swipe(code, "intruder", "place-6", "right")
     assert resp["statusCode"] == 403
+
+
+def test_resending_a_swipe_keeps_the_match_as_it_was(room, table):
+    code, member_a, member_b = room
+    swipe(code, member_a, "place-1", "right")
+    swipe(code, member_b, "place-1", "right")
+    key = {"PK": f"ROOM#{code}", "SK": "MATCH#restaurant#place-1"}
+    load_handler("update_match")(
+        make_event(body={"visited": True},
+                   path_params={"code": code, "place_id": "place-1"},
+                   member_id=member_a), None)
+    before = table.get_item(Key=key)["Item"]
+
+    resp = body_of(swipe(code, member_b, "place-1", "right"))
+
+    assert resp["matched"] is True
+    after = table.get_item(Key=key)["Item"]
+    assert after == before
+    assert after["visited"] is True

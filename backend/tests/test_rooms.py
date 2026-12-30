@@ -10,7 +10,7 @@ def test_create_room_returns_eats_code_and_member(table):
 
     data = body_of(resp)
     assert data["room_code"].startswith("EATS-")
-    assert len(data["room_code"]) == 9
+    assert len(data["room_code"]) == len("EATS-XXXXXX")
     assert data["partner_id"]
 
     item = table.get_item(Key={"PK": f"ROOM#{data['room_code']}", "SK": "METADATA"})["Item"]
@@ -39,7 +39,7 @@ def test_solo_room_rejects_join(table):
 
 def test_join_missing_room_404(table):
     join = load_handler("join_room")
-    resp = join(make_event(path_params={"code": "EATS-ZZZZ"}), None)
+    resp = join(make_event(path_params={"code": "EATS-ZZZZZZ"}), None)
     assert resp["statusCode"] == 404
 
 
@@ -125,7 +125,7 @@ def test_only_members_can_leave(room, table):
     code, _a, _b = room
     assert call("leave_room", code, "intruder")["statusCode"] == 403
     assert call("leave_room", code)["statusCode"] == 400
-    assert call("leave_room", "EATS-ZZZZ", "intruder")["statusCode"] == 404
+    assert call("leave_room", "EATS-ZZZZZZ", "intruder")["statusCode"] == 404
     assert call("join_room", code)["statusCode"] == 409
 
 

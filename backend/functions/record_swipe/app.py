@@ -7,25 +7,20 @@ Flow:
 4. If direction is "right", count right-swipes for this place across members —
    when every member has swiped right, it's a match (group-ready rule; solo
    rooms auto-match)
-5. Create MATCH# entity with a display snapshot from the swipe payload
+5. Create MATCH# entity, unless the place is already matched
 6. Return swipe result + match status
+
+The phone resends swipes it could not save, so recording one twice must be
+harmless. Only the place ID is stored: Google does not allow keeping the rest.
 """
 
 from datetime import datetime, timezone
 
-from shared.dynamo import get_item, put_item, query_pk, atomic_add_to_set
+from shared.dynamo import get_item, put_item, put_if_absent, query_pk, atomic_add_to_set
 from shared.response import created, error, not_found, server_error
 from shared.validation import (
     get_partner_id, parse_body,
     is_valid_room_code, is_valid_place_id, is_member,
-)
-
-# Snapshot fields the frontend sends with a right swipe, persisted onto the
-# match so the list renders without extra Places calls. Refreshed by
-# get_matches when older than 30 days (Google ToS).
-SNAPSHOT_FIELDS = (
-    "name", "photo_url", "rating", "price_level", "cuisines",
-    "address", "lat", "lng", "maps_url",
 )
 
 
@@ -43,7 +38,7 @@ def handler(event, context):
     direction = body.get("direction")
 
     if not room_code or not is_valid_room_code(room_code):
-        return error("Invalid room_code. Expected format: EATS-XXXX")
+        return error("Invalid room_code. Expected format: EATS-XXXXXX")
 
     if not is_valid_place_id(place_id):
         return error("place_id is required")
@@ -69,7 +64,6 @@ def handler(event, context):
             "partner_id": member_id,
             "place_id": place_id,
             "direction": direction,
-            "name": body.get("name", ""),
             "swiped_at": now,
         }
         put_item(swipe_item)
@@ -112,7 +106,7 @@ def handler(event, context):
             # with yet, so `matched` stays False.
 
             if matched:
-                _create_match(room_code, place_id, body, now)
+                _create_match(room_code, place_id, now)
 
         result = {
             "swipe": "recorded",
@@ -121,14 +115,6 @@ def handler(event, context):
             "matched": matched,
         }
 
-        if matched:
-            result["match"] = {
-                "place_id": place_id,
-                "name": body.get("name", ""),
-                "photo_url": body.get("photo_url"),
-                "matched_at": now,
-            }
-
         return created(result)
 
     except Exception as e:
@@ -136,28 +122,16 @@ def handler(event, context):
         return server_error("Failed to record swipe")
 
 
-def _to_dynamo_safe(value):
-    """DynamoDB rejects float — stringify them (parsed back on read)."""
-    if isinstance(value, float):
-        return str(value)
-    return value
-
-
-def _create_match(room_code: str, place_id: str, body: dict, matched_at: str) -> None:
-    """Create a MATCH entity with a display snapshot."""
-    match_item = {
+def _create_match(room_code: str, place_id: str, matched_at: str) -> None:
+    """Create a MATCH entity. An existing one keeps its date and visited state."""
+    put_if_absent({
         "PK": f"ROOM#{room_code}",
         "SK": f"MATCH#restaurant#{place_id}",
         "room_code": room_code,
         "place_id": place_id,
         "matched_at": matched_at,
         "visited": False,
-        "snapshot_at": matched_at,
         # GSI1 for sorted match queries
         "GSI1PK": f"ROOM#{room_code}#MATCHES#restaurant",
         "GSI1SK": matched_at,
-    }
-    for field in SNAPSHOT_FIELDS:
-        if body.get(field) is not None:
-            match_item[field] = _to_dynamo_safe(body[field])
-    put_item(match_item)
+    })
