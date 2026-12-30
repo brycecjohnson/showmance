@@ -3,11 +3,11 @@ import { AnimatePresence } from 'framer-motion';
 import { MatchItem } from './MatchItem';
 import { MatchFilters, type SortOption } from './MatchFilters';
 import { CardDetail } from '../cards/CardDetail';
-import type { Credit } from '../../types/card';
 import type { Match } from '../../types/match';
-import { Attribution } from '../ui/Attribution';
+import { ListAttribution } from '../ui/Attribution';
 import { Button } from '../ui/Button';
 import { Toast } from '../ui/Toast';
+import { useRoomContext } from '../../context/RoomContext';
 import { useToast } from '../../hooks/useToast';
 import './MatchList.css';
 
@@ -19,16 +19,13 @@ interface MatchListProps {
   onMarkVisited: (placeId: string) => Promise<void>;
 }
 
-function uniqueByName(credits: Credit[]): Credit[] {
-  return [...new Map(credits.map((c) => [c.name, c])).values()];
-}
-
 export function MatchList({ matches, isLoading, loadFailed, onRetry, onMarkVisited }: MatchListProps) {
   const [selectedCuisine, setSelectedCuisine] = useState<string | null>(null);
   const [selectedPrice, setSelectedPrice] = useState<number | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>('matched_at');
   const [showVisited, setShowVisited] = useState(false);
   const [detailMatch, setDetailMatch] = useState<Match | null>(null);
+  const { isSolo } = useRoomContext();
   const { toast, showToast, clearToast } = useToast();
 
   const filtered = useMemo(() => {
@@ -121,7 +118,9 @@ export function MatchList({ matches, isLoading, loadFailed, onRetry, onMarkVisit
   if (matches.length === 0) {
     return (
       <div className="match-list__empty">
-        <p className="match-list__empty-text">No matches yet — keep swiping!</p>
+        <p className="match-list__empty-text">
+          {isSolo ? 'Nothing saved yet. Find somewhere on the Options tab.' : 'No matches yet — keep swiping!'}
+        </p>
       </div>
     );
   }
@@ -132,6 +131,7 @@ export function MatchList({ matches, isLoading, loadFailed, onRetry, onMarkVisit
     <div className="match-list">
       <MatchFilters
         matches={matches}
+        isSolo={isSolo}
         selectedCuisine={selectedCuisine}
         selectedPrice={selectedPrice}
         sortBy={sortBy}
@@ -149,22 +149,17 @@ export function MatchList({ matches, isLoading, loadFailed, onRetry, onMarkVisit
         </div>
       ) : filtered.length === 0 ? (
         <div className="match-list__empty">
-          <p className="match-list__empty-text">No matches for these filters.</p>
+          <p className="match-list__empty-text">{isSolo ? 'Nothing' : 'No matches'} for these filters.</p>
         </div>
       ) : (
         <div className="match-list__items">
-          <Attribution
-            card={{
-              photo_url: null, // photographers are credited when a place is opened
-              photo_credits: filtered[0].photo_credits,
-              provider_credits: uniqueByName(filtered.flatMap((m) => m.provider_credits ?? [])),
-            }}
-          />
+          <ListAttribution places={filtered} />
           <AnimatePresence mode="popLayout">
             {filtered.map((match) => (
               <MatchItem
                 key={match.place_id}
                 match={match}
+                isSolo={isSolo}
                 onMarkVisited={handleMarkVisited}
                 onTap={handleMatchTap}
               />

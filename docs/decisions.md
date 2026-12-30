@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what was decided, why, and what it cost.
 
+## 2026-12-30: Solo mode is a list, not a deck of one
+Solo mode was the couples app with one person in it. It is now a cuisine picker and a
+sortable list, because someone alone usually knows roughly what they want and has nobody
+to agree with. A solo room is still a room underneath, so saving, "Places" and Tonight's
+Pick are shared code. **Cost:** a second way to show restaurants, and one more endpoint.
+
 ## 2026-12-30: Rename Forkd to Hungerly
 Bryce found an existing app called Forkd, and the app is growing beyond couples. It was
 renamed before the first deploy because AWS resources can't be renamed later without

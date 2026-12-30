@@ -15,6 +15,9 @@ interface CardDetailProps {
   /** Match list mode: show Mark as visited button */
   onMarkVisited?: () => void;
   isVisited?: boolean;
+  /** Options list mode: show Save button */
+  onSave?: () => void;
+  isSaved?: boolean;
 }
 
 export function CardDetail({
@@ -25,6 +28,8 @@ export function CardDetail({
   onPass,
   onMarkVisited,
   isVisited,
+  onSave,
+  isSaved,
 }: CardDetailProps) {
   const handleDragEnd = useCallback(
     (_: unknown, info: PanInfo) => {
@@ -229,6 +234,19 @@ export function CardDetail({
                       <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                     {isVisited ? 'Visited' : 'Mark as Visited'}
+                  </button>
+                </div>
+              )}
+
+              {onSave && (
+                <div className="card-detail__actions">
+                  <button
+                    className={`card-detail__action-btn card-detail__action-btn--visited ${isSaved ? 'card-detail__action-btn--done' : ''}`}
+                    onClick={onSave}
+                    type="button"
+                    disabled={isSaved}
+                  >
+                    {isSaved ? 'Saved to Places' : 'Save to Places'}
                   </button>
                 </div>
               )}

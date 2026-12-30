@@ -6,6 +6,7 @@ import { BottomNav } from './components/layout/BottomNav';
 import { LandingPage } from './pages/LandingPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { SwipePage } from './pages/SwipePage';
+import { OptionsPage } from './pages/OptionsPage';
 import { MatchesPage } from './pages/MatchesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { RejoinPage } from './pages/RejoinPage';
@@ -56,6 +57,15 @@ function AnimatedRoutes() {
             element={
               <ProtectedRoute>
                 <SwipePage />
+                <BottomNav />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/options"
+            element={
+              <ProtectedRoute>
+                <OptionsPage />
                 <BottomNav />
               </ProtectedRoute>
             }

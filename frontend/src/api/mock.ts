@@ -7,11 +7,12 @@
  * carry precomputed distances from that point.
  */
 
+import type { PlaceOption } from './options';
 import type { RestaurantCard } from '../types/card';
 import type { Match } from '../types/match';
 import type { Room, RoomLocation } from '../types/room';
 import type { SwipeResult } from '../types/swipe';
-import { ROOM_CODE_PREFIX } from '../utils/constants';
+import { ANY_CUISINE, CUISINES, ROOM_CODE_PREFIX } from '../utils/constants';
 import { haversineMiles } from '../utils/geo';
 
 function uuid(): string {
@@ -90,7 +91,7 @@ function cardToMatch(card: RestaurantCard): Match {
 
 // Seed some initial matches so the list isn't empty
 function ensureSeedMatches() {
-  if (mockMatches.size > 0) return;
+  if (mockIsSolo || mockMatches.size > 0) return;
   MOCK_CARDS.slice(0, 4).forEach((card) => {
     mockMatches.set(card.place_id, cardToMatch(withDistance(card)));
   });
@@ -155,6 +156,17 @@ export const mock = {
     // Shuffle, then attach distances from the room's current location
     const shuffled = [...filtered].sort(() => Math.random() - 0.5).map(withDistance);
     return delay({ cards: shuffled, has_more: shuffled.length > 0 });
+  },
+
+  getOptions(_code: string, cuisine: string): Promise<{ options: PlaceOption[] }> {
+    const name = CUISINES.find((c) => c.id === cuisine)?.name;
+    const options = MOCK_CARDS
+      .filter((c) => cuisine === ANY_CUISINE || c.cuisines.includes(name ?? ''))
+      .filter((c) => !mockPriceLevels.length || mockPriceLevels.includes(c.price_level ?? 0))
+      .map((c) => ({ ...withDistance(c), saved: mockMatches.has(c.place_id) }))
+      .filter((c) => (c.distance_mi ?? 0) * 1609.344 <= mockRadiusM)
+      .sort((a, b) => b.rating - a.rating);
+    return delay({ options });
   },
 
   recordSwipe(payload: {

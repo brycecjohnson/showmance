@@ -27,9 +27,9 @@ from shared.validation import (
     VALID_CUISINES,
 )
 from shared import places
+from shared.selection import best_first, suitable_cards
 
 BATCH_SIZE = 20
-METERS_PER_MILE = 1609.344
 CUISINES_PER_ROUND = 6  # cost control: cuisines searched before checking for cards
 SEEN_TTL = 24 * 3600  # how long a search's place IDs stand in for searching again
 # Default spread when nobody has liked cuisines yet
@@ -90,12 +90,10 @@ def handler(event, context):
                     failed = True
                     continue
                 cards = [
-                    c for c in (places.extract_card(p, origin) for p in found)
-                    if c and _within_radius(c, origin, radius_m)
-                    and _within_budget(c, price_levels)
+                    c for c in suitable_cards(found, origin, radius_m, price_levels)
                     # Match dislikes on the raw Places API types, not the display
                     # "cuisines" labels, which are capped to 3 for the card UI
-                    and not c["_types"] & disliked_types
+                    if not c["_types"] & disliked_types
                 ]
                 seen[cuisine_id] = [c["place_id"] for c in cards]
                 pool.update(
@@ -106,8 +104,7 @@ def handler(event, context):
         if failed and not pool:
             return unavailable()
 
-        # Rank: rating first, gently penalized by distance
-        ranked = sorted(pool.values(), key=_score, reverse=True)
+        ranked = best_first(pool.values())
         batch = ranked[:BATCH_SIZE]
         places.add_photos(batch)
 
@@ -146,23 +143,6 @@ def _save_seen(code: str, seen_key: str, seen: dict[str, list[str]]) -> None:
         "place_ids": seen,
         "ttl": int(time.time()) + SEEN_TTL,
     })
-
-
-def _within_radius(card: dict, origin: dict, radius_m: int) -> bool:
-    """Google should already respect the radius; this makes it a guarantee."""
-    if card["lat"] is None or card["lng"] is None:
-        return True
-    miles = places.haversine_miles(origin["lat"], origin["lng"], card["lat"], card["lng"])
-    return miles * METERS_PER_MILE <= radius_m * 1.01  # rounding differences
-
-
-def _within_budget(card: dict, price_levels: set) -> bool:
-    """Unknown prices pass, and so do free places: $0 is within any budget."""
-    return (
-        not price_levels
-        or card["price_level"] in (None, 0)
-        or card["price_level"] in price_levels
-    )
 
 
 def _choose_cuisines(code: str) -> tuple[list[str], set]:
@@ -204,11 +184,3 @@ def _types_for(cuisine_ids: set) -> set:
     for cuisine_id in cuisine_ids:
         types.update(places.CUISINE_PLACE_TYPES.get(cuisine_id, []))
     return types
-
-
-def _score(card: dict) -> float:
-    """Rating blended with proximity; unknown-rating places sink."""
-    rating = card.get("rating") or 0
-    distance = card.get("distance_mi")
-    penalty = 0.15 * distance if distance is not None else 0.5
-    return rating - penalty

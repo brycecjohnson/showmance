@@ -19,7 +19,7 @@ type Section = 'none' | 'location' | 'budget';
 
 export function SettingsPage() {
   const navigate = useNavigate();
-  const { roomCode, partnerId, room, updateLocation, leaveRoom, loadRoom } = useRoomContext();
+  const { roomCode, partnerId, room, isSolo, updateLocation, leaveRoom, loadRoom } = useRoomContext();
   const { toast, showToast, clearToast } = useToast();
   const [openSection, setOpenSection] = useState<Section>('none');
   const [confirmingLeave, setConfirmingLeave] = useState(false);
@@ -70,7 +70,7 @@ export function SettingsPage() {
     } catch {
       setLeaving(false);
       setConfirmingLeave(false);
-      showToast("Couldn't leave the room. Check your connection and try again.");
+      showToast(`Couldn't ${isSolo ? 'start over' : 'leave the room'}. Check your connection and try again.`);
     }
   };
 
@@ -109,6 +109,7 @@ export function SettingsPage() {
               <LocationSetup
                 initialLocation={room?.location}
                 initialRadiusM={room?.radius_m}
+                shared={!isSolo}
                 submitLabel="Save Location"
                 onSubmit={handleLocationSubmit}
               />
@@ -151,7 +152,7 @@ export function SettingsPage() {
           <div className="settings-section__row">
             <div>
               <h2 className="settings-section__title">Tastes</h2>
-              <p className="settings-section__value">Redo the cuisine swipe round</p>
+              <p className="settings-section__value">{isSolo ? 'Shape the Swipe tab with a cuisine round' : 'Redo the cuisine swipe round'}</p>
             </div>
             <Button variant="secondary" size="sm" onClick={handleRedoTastes}>
               Redo
@@ -177,14 +178,15 @@ export function SettingsPage() {
         <section className="settings-section settings-section--danger">
           <div className="settings-section__row">
             <div>
-              <h2 className="settings-section__title">Leave Room</h2>
+              <h2 className="settings-section__title">{isSolo ? 'Start Over' : 'Leave Room'}</h2>
               <p className="settings-section__value">
-                Frees your spot and clears your tastes. The room and its
-                matches stay, and you can join again with the code.
+                {isSolo
+                  ? "Takes you back to the start. You'll lose your saved places."
+                  : 'Frees your spot and clears your tastes. The room and its matches stay, and you can join again with the code.'}
               </p>
             </div>
             <Button variant="secondary" size="sm" onClick={handleLeave} disabled={leaving}>
-              {confirmingLeave ? 'Tap to confirm' : 'Leave'}
+              {confirmingLeave ? 'Tap to confirm' : isSolo ? 'Start over' : 'Leave'}
             </Button>
           </div>
         </section>

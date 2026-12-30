@@ -5,6 +5,7 @@ import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import { priceLabel } from '../../utils/constants';
 import { ApiError } from '../../api/client';
+import { useRoomContext } from '../../context/RoomContext';
 import type { Match } from '../../types/match';
 import './TonightsPick.css';
 
@@ -16,6 +17,7 @@ interface TonightsPickProps {
 }
 
 export function TonightsPick({ isOpen, onClose, onPick, onVisited }: TonightsPickProps) {
+  const { isSolo } = useRoomContext();
   const [pick, setPick] = useState<Match | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -111,8 +113,12 @@ export function TonightsPick({ isOpen, onClose, onPick, onVisited }: TonightsPic
                   <p>Couldn't load a restaurant. Try again in a moment.</p>
                 ) : (
                   <>
-                    <p>No unvisited matches available.</p>
-                    <p className="tonights-pick__empty-sub">Keep swiping to build your list of places to try!</p>
+                    <p>{isSolo ? 'No saved places left to try.' : 'No unvisited matches available.'}</p>
+                    <p className="tonights-pick__empty-sub">
+                      {isSolo
+                        ? 'Save a few from the Options tab first.'
+                        : 'Keep swiping to build your list of places to try!'}
+                    </p>
                   </>
                 )}
                 <Button variant="secondary" onClick={handleDismiss}>

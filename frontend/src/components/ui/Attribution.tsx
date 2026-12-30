@@ -28,6 +28,20 @@ export function Attribution({ card, links = true }: AttributionProps) {
   );
 }
 
+/** One credit line for a whole list. Photographers are credited when a place is opened. */
+export function ListAttribution({ places }: { places: RestaurantCard[] }) {
+  const providers = places.flatMap((p) => p.provider_credits ?? []);
+  return (
+    <Attribution
+      card={{
+        photo_url: null,
+        photo_credits: places[0]?.photo_credits,
+        provider_credits: [...new Map(providers.map((c) => [c.name, c])).values()],
+      }}
+    />
+  );
+}
+
 function Names({ credits, links }: { credits: Credit[]; links: boolean }) {
   return credits.map(({ name, url }, i) => (
     <Fragment key={name}>

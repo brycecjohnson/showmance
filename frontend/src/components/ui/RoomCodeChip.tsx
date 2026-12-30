@@ -3,7 +3,7 @@ import { useRoomContext } from '../../context/RoomContext';
 import './RoomCodeChip.css';
 
 export function RoomCodeChip() {
-  const { roomCode, isSolo } = useRoomContext();
+  const { roomCode, room, isSolo } = useRoomContext();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = useCallback(async () => {
@@ -36,7 +36,8 @@ export function RoomCodeChip() {
     }
   }, [roomCode]);
 
-  if (!roomCode) return null;
+  // Someone alone has no use for a code, and until the room loads we can't tell
+  if (!roomCode || !room || isSolo) return null;
 
   return (
     <div className="room-code-chip">
@@ -49,20 +50,18 @@ export function RoomCodeChip() {
       >
         {copied ? 'Copied!' : roomCode}
       </span>
-      {!isSolo && (
-        <button
-          className="room-code-chip__share"
-          onClick={handleShare}
-          type="button"
-          aria-label="Share room code"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" strokeLinecap="round" strokeLinejoin="round" />
-            <polyline points="16 6 12 2 8 6" strokeLinecap="round" strokeLinejoin="round" />
-            <line x1="12" y1="2" x2="12" y2="15" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      )}
+      <button
+        className="room-code-chip__share"
+        onClick={handleShare}
+        type="button"
+        aria-label="Share room code"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" strokeLinecap="round" strokeLinejoin="round" />
+          <polyline points="16 6 12 2 8 6" strokeLinecap="round" strokeLinejoin="round" />
+          <line x1="12" y1="2" x2="12" y2="15" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
     </div>
   );
 }

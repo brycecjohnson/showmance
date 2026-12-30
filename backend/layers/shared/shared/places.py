@@ -95,6 +95,9 @@ CUISINE_PLACE_TYPES: dict[str, list[str]] = {
     "dessert": ["dessert_shop", "ice_cream_shop"],
 }
 
+# Stands for "any kind of food" in a search, at the price of one call
+ANY_CUISINE = "any"
+
 # Reverse map: place type -> display tag shown on cards
 TYPE_DISPLAY_NAMES = {
     "italian_restaurant": "Italian",
@@ -216,7 +219,10 @@ def search_nearby(lat: float, lng: float, radius_m: int,
             f"{PLACES_BASE_URL}/places:searchNearby",
             method="POST",
             body={
-                "includedTypes": CUISINE_PLACE_TYPES[cuisine_id],
+                "includedTypes": (
+                    ["restaurant"] if cuisine_id == ANY_CUISINE
+                    else CUISINE_PLACE_TYPES[cuisine_id]
+                ),
                 "maxResultCount": 20,
                 "locationRestriction": {
                     "circle": {
