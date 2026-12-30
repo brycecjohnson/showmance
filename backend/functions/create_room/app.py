@@ -47,7 +47,6 @@ def handler(event, context):
             "member_count": 1,
             "max_members": 1 if is_solo else 2,
             "created_at": now,
-            "onboarding_complete": False,
             "is_solo": is_solo,
             "location": None,
             "radius_m": 8047,  # 5 mi default

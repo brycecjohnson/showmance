@@ -45,6 +45,11 @@ def update_item(pk: str, sk: str, update_expr: str, expr_values: dict,
     return get_table().update_item(**kwargs)
 
 
+def delete_item(pk: str, sk: str) -> dict:
+    """Delete a single item by PK/SK. No error if it doesn't exist."""
+    return get_table().delete_item(Key={"PK": pk, "SK": sk})
+
+
 def query_pk(pk: str, sk_prefix: str = None, limit: int = None,
              consistent: bool = False) -> list[dict]:
     """Query items by PK with optional SK prefix."""

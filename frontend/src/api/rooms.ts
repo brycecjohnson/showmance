@@ -38,9 +38,18 @@ export function joinRoom(code: string): Promise<JoinRoomResponse> {
   return post<JoinRoomResponse>(`/rooms/${code}/join`);
 }
 
-export function getRoom(code: string): Promise<Room> {
+export function leaveRoom(code: string): Promise<void> {
+  if (MOCK_ENABLED) return mock.leaveRoom(code);
+  return post(`/rooms/${code}/leave`);
+}
+
+/** `partnerId` asks as that member instead of the one saved on this device. */
+export function getRoom(code: string, partnerId?: string): Promise<Room> {
   if (MOCK_ENABLED) return mock.getRoom(code);
-  return get<Room>(`/rooms/${code}`);
+  return get<Room>(
+    `/rooms/${code}`,
+    partnerId ? { 'X-Partner-Id': partnerId } : undefined,
+  );
 }
 
 export function setRoomLocation(

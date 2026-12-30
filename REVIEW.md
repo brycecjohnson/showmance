@@ -27,7 +27,7 @@ How each finding was checked:
 - [x] **A1. Address "Set" button runs off the screen** [R]
 - [x] **A2. The last few restaurants are shown twice** [R]
 - [x] **A3. Only 6 cuisines are ever searched, picked alphabetically** [R]
-- [ ] **A4. Leaving a room locks you out of it for good** [R]
+- [x] **A4. Leaving a room locks you out of it for good** [R]
 - [ ] **A5. 1-mile search can return places 3 miles away** [R]
 - [ ] **A6. A Google outage looks like "You've seen every spot nearby!"** [R]
 - [ ] **A7. Failed swipes are lost, though the app says "we'll retry"** [C]
@@ -43,7 +43,7 @@ How each finding was checked:
 - [ ] **B4. No sign of whether your partner has joined** [C]
 - [ ] **B5. "Open now" can be up to a day old** [C]
 - [ ] **B6. Swiping right again un-marks a visited place** [R]
-- [ ] **B7. Failed room join moves on as if it worked** [R]
+- [x] **B7. Failed room join moves on as if it worked** [R]
 - [ ] **B8. Restaurant photos are never cached offline** [C]
 - [ ] **B9. Slow first deck: up to 26 Google calls, one at a time** [C]
 

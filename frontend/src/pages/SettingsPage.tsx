@@ -10,6 +10,7 @@ import { useToast } from '../hooks/useToast';
 import { savePreferences } from '../api/rooms';
 import type { SetLocationParams } from '../api/rooms';
 import { setOnboardingComplete } from '../utils/storage';
+import { buildRejoinLink } from '../utils/rejoin';
 import { metersToMiles } from '../utils/geo';
 import { priceLabel } from '../utils/constants';
 import './SettingsPage.css';
@@ -18,10 +19,11 @@ type Section = 'none' | 'location' | 'budget';
 
 export function SettingsPage() {
   const navigate = useNavigate();
-  const { roomCode, room, updateLocation, leaveRoom, loadRoom } = useRoomContext();
+  const { roomCode, partnerId, room, updateLocation, leaveRoom, loadRoom } = useRoomContext();
   const { toast, showToast, clearToast } = useToast();
   const [openSection, setOpenSection] = useState<Section>('none');
   const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   const handleLocationSubmit = async (params: SetLocationParams) => {
     await updateLocation(params);
@@ -46,13 +48,30 @@ export function SettingsPage() {
     navigate('/onboarding', { state: { step: 'cuisines' } });
   };
 
-  const handleLeave = () => {
+  const handleCopyRejoinLink = async () => {
+    if (!roomCode || !partnerId) return;
+    try {
+      await navigator.clipboard.writeText(buildRejoinLink({ roomCode, partnerId }));
+      showToast('Link copied. Save it somewhere private, like your notes.', 'success');
+    } catch {
+      showToast("Couldn't copy the link. Try again.");
+    }
+  };
+
+  const handleLeave = async () => {
     if (!confirmingLeave) {
       setConfirmingLeave(true);
       return;
     }
-    leaveRoom();
-    navigate('/');
+    setLeaving(true);
+    try {
+      await leaveRoom();
+      navigate('/');
+    } catch {
+      setLeaving(false);
+      setConfirmingLeave(false);
+      showToast("Couldn't leave the room. Check your connection and try again.");
+    }
   };
 
   const radiusMiles = room ? Math.round(metersToMiles(room.radius_m)) : null;
@@ -140,15 +159,31 @@ export function SettingsPage() {
           </div>
         </section>
 
+        <section className="settings-section">
+          <div className="settings-section__row">
+            <div>
+              <h2 className="settings-section__title">Rejoin Link</h2>
+              <p className="settings-section__value">
+                Gets you back in on a new phone, or if your browser data is
+                cleared. Keep it private: it signs in as you.
+              </p>
+            </div>
+            <Button variant="secondary" size="sm" onClick={handleCopyRejoinLink}>
+              Copy
+            </Button>
+          </div>
+        </section>
+
         <section className="settings-section settings-section--danger">
           <div className="settings-section__row">
             <div>
               <h2 className="settings-section__title">Leave Room</h2>
               <p className="settings-section__value">
-                Clears this device's session. Your partner keeps the room.
+                Frees your spot and clears your tastes. The room and its
+                matches stay, and you can join again with the code.
               </p>
             </div>
-            <Button variant="secondary" size="sm" onClick={handleLeave}>
+            <Button variant="secondary" size="sm" onClick={handleLeave} disabled={leaving}>
               {confirmingLeave ? 'Tap to confirm' : 'Leave'}
             </Button>
           </div>

@@ -24,7 +24,9 @@ def handler(event, context):
 
         member_id = str(uuid.uuid4())
         now = datetime.now(timezone.utc).isoformat()
-        member_number = int(room.get("member_count", 0)) + 1
+        # Lowest free number: someone may have left, so count + 1 could be taken
+        taken = {int(m.get("number", 0)) for m in (room.get("members") or {}).values()}
+        member_number = next(n for n in range(1, len(taken) + 2) if n not in taken)
 
         # Conditional increment prevents a race where two people join at once
         update_item(
