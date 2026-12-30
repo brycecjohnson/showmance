@@ -1,11 +1,12 @@
-# Forkd
+# Hungerly
 
 Couples restaurant-matching PWA. Tinder-style swiping: a quick cuisine round to
 calibrate tastes, then real nearby restaurants from Google Places. Partners
 swipe independently; mutual right-swipes land in a shared "Places to Try" list.
 
-The repo began as Showmance (movie/TV matching). The name is Forkd everywhere now;
-only `README.md` and `docs/` mention the old one, as history.
+The repo began as Showmance (movie/TV matching) and was then called Forkd. The name is
+Hungerly everywhere now. The old names remain only as history in the docs, and in the
+Google key's parameter name, `/forkd/google-api-key`.
 
 ## Key Documents
 
@@ -53,7 +54,7 @@ Read `DESIGN.md` and the current spec before making any architectural decisions.
 - Min 44px touch targets
 - Mobile-first, desktop fallback (arrow keys + buttons for swiping)
 
-## DynamoDB Schema (Single Table: `forkd`)
+## DynamoDB Schema (Single Table: `hungerly`)
 
 Keys: PK (String), SK (String). GSI1: GSI1PK, GSI1SK. TTL attribute: `ttl`.
 The old `{media_type}` key slot became the domain slot (`restaurant`).

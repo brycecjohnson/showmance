@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Forkd - Couples restaurant matching PWA backend
+Description: Hungerly - Couples restaurant matching PWA backend
 
 Globals:
   Function:
@@ -9,7 +9,7 @@ Globals:
     Timeout: 10
     Environment:
       Variables:
-        TABLE_NAME: !Ref ForkdTable
+        TABLE_NAME: !Ref HungerlyTable
         GOOGLE_API_KEY: '{{resolve:ssm:/forkd/google-api-key}}'
     Layers:
       - !Ref SharedLayer
@@ -42,14 +42,14 @@ Resources:
                   - dynamodb:Query
                   - dynamodb:Scan
                 Resource:
-                  - !GetAtt ForkdTable.Arn
-                  - !Sub "${ForkdTable.Arn}/index/*"
+                  - !GetAtt HungerlyTable.Arn
+                  - !Sub "${HungerlyTable.Arn}/index/*"
 
   # --- DynamoDB ---
-  ForkdTable:
+  HungerlyTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      TableName: forkd
+      TableName: hungerly
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - AttributeName: PK
@@ -82,8 +82,8 @@ Resources:
   SharedLayer:
     Type: AWS::Serverless::LayerVersion
     Properties:
-      LayerName: forkd-shared
-      Description: Shared utilities for Forkd Lambdas
+      LayerName: hungerly-shared
+      Description: Shared utilities for Hungerly Lambdas
       ContentUri: layers/shared/
       CompatibleRuntimes:
         - python3.12
@@ -91,7 +91,7 @@ Resources:
       BuildMethod: python3.12
 
   # --- API Gateway ---
-  ForkdApi:
+  HungerlyApi:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: $default
@@ -118,7 +118,7 @@ Resources:
   CreateRoomFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: forkd-create-room
+      FunctionName: hungerly-create-room
       Handler: app.handler
       CodeUri: functions/create_room/
       Role: !GetAtt LambdaExecutionRole.Arn
@@ -126,14 +126,14 @@ Resources:
         Api:
           Type: HttpApi
           Properties:
-            ApiId: !Ref ForkdApi
+            ApiId: !Ref HungerlyApi
             Path: /rooms
             Method: POST
 
   JoinRoomFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: forkd-join-room
+      FunctionName: hungerly-join-room
       Handler: app.handler
       CodeUri: functions/join_room/
       Role: !GetAtt LambdaExecutionRole.Arn
@@ -141,14 +141,14 @@ Resources:
         Api:
           Type: HttpApi
           Properties:
-            ApiId: !Ref ForkdApi
+            ApiId: !Ref HungerlyApi
             Path: /rooms/{code}/join
             Method: POST
 
   LeaveRoomFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: forkd-leave-room
+      FunctionName: hungerly-leave-room
       Handler: app.handler
       CodeUri: functions/leave_room/
       Role: !GetAtt LambdaExecutionRole.Arn
@@ -156,14 +156,14 @@ Resources:
         Api:
           Type: HttpApi
           Properties:
-            ApiId: !Ref ForkdApi
+            ApiId: !Ref HungerlyApi
             Path: /rooms/{code}/leave
             Method: POST
 
   GetRoomFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: forkd-get-room
+      FunctionName: hungerly-get-room
       Handler: app.handler
       CodeUri: functions/get_room/
       Role: !GetAtt LambdaExecutionRole.Arn
@@ -171,14 +171,14 @@ Resources:
         Api:
           Type: HttpApi
           Properties:
-            ApiId: !Ref ForkdApi
+            ApiId: !Ref HungerlyApi
             Path: /rooms/{code}
             Method: GET
 
   SetLocationFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: forkd-set-location
+      FunctionName: hungerly-set-location
       Handler: app.handler
       CodeUri: functions/set_location/
       Role: !GetAtt LambdaExecutionRole.Arn
@@ -186,14 +186,14 @@ Resources:
         Api:
           Type: HttpApi
           Properties:
-            ApiId: !Ref ForkdApi
+            ApiId: !Ref HungerlyApi
             Path: /rooms/{code}/location
             Method: PUT
 
   SavePreferencesFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: forkd-save-preferences
+      FunctionName: hungerly-save-preferences
       Handler: app.handler
       CodeUri: functions/save_preferences/
       Role: !GetAtt LambdaExecutionRole.Arn
@@ -201,14 +201,14 @@ Resources:
         Api:
           Type: HttpApi
           Properties:
-            ApiId: !Ref ForkdApi
+            ApiId: !Ref HungerlyApi
             Path: /rooms/{code}/preferences
             Method: POST
 
   GetCardsFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: forkd-get-cards
+      FunctionName: hungerly-get-cards
       Handler: app.handler
       CodeUri: functions/get_cards/
       # Up to 26 Google calls, 10 at a time. More memory also means more CPU
@@ -219,14 +219,14 @@ Resources:
         Api:
           Type: HttpApi
           Properties:
-            ApiId: !Ref ForkdApi
+            ApiId: !Ref HungerlyApi
             Path: /cards/{code}
             Method: GET
 
   RecordSwipeFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: forkd-record-swipe
+      FunctionName: hungerly-record-swipe
       Handler: app.handler
       CodeUri: functions/record_swipe/
       Role: !GetAtt LambdaExecutionRole.Arn
@@ -234,14 +234,14 @@ Resources:
         Api:
           Type: HttpApi
           Properties:
-            ApiId: !Ref ForkdApi
+            ApiId: !Ref HungerlyApi
             Path: /swipe
             Method: POST
 
   GetMatchesFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: forkd-get-matches
+      FunctionName: hungerly-get-matches
       Handler: app.handler
       CodeUri: functions/get_matches/
       Timeout: 29
@@ -251,14 +251,14 @@ Resources:
         Api:
           Type: HttpApi
           Properties:
-            ApiId: !Ref ForkdApi
+            ApiId: !Ref HungerlyApi
             Path: /matches/{code}
             Method: GET
 
   UpdateMatchFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: forkd-update-match
+      FunctionName: hungerly-update-match
       Handler: app.handler
       CodeUri: functions/update_match/
       Role: !GetAtt LambdaExecutionRole.Arn
@@ -266,14 +266,14 @@ Resources:
         Api:
           Type: HttpApi
           Properties:
-            ApiId: !Ref ForkdApi
+            ApiId: !Ref HungerlyApi
             Path: /matches/{code}/{place_id}
             Method: PATCH
 
   TonightsPickFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: forkd-tonights-pick
+      FunctionName: hungerly-tonights-pick
       Handler: app.handler
       CodeUri: functions/tonights_pick/
       Role: !GetAtt LambdaExecutionRole.Arn
@@ -281,7 +281,7 @@ Resources:
         Api:
           Type: HttpApi
           Properties:
-            ApiId: !Ref ForkdApi
+            ApiId: !Ref HungerlyApi
             Path: /tonight/{code}
             Method: GET
 
@@ -289,7 +289,7 @@ Resources:
   FrontendBucket:
     Type: AWS::S3::Bucket
     Properties:
-      BucketName: !Sub "forkd-frontend-${AWS::AccountId}"
+      BucketName: !Sub "hungerly-frontend-${AWS::AccountId}"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -316,7 +316,7 @@ Resources:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
       OriginAccessControlConfig:
-        Name: !Sub "forkd-frontend-oac-${AWS::AccountId}"
+        Name: !Sub "hungerly-frontend-oac-${AWS::AccountId}"
         OriginAccessControlOriginType: s3
         SigningBehavior: always
         SigningProtocol: sigv4
@@ -356,10 +356,10 @@ Resources:
 Outputs:
   ApiUrl:
     Description: API Gateway URL
-    Value: !Sub "https://${ForkdApi}.execute-api.${AWS::Region}.amazonaws.com"
+    Value: !Sub "https://${HungerlyApi}.execute-api.${AWS::Region}.amazonaws.com"
   TableName:
     Description: DynamoDB table name
-    Value: !Ref ForkdTable
+    Value: !Ref HungerlyTable
   FrontendBucketName:
     Description: S3 bucket for the built frontend (aws s3 sync target)
     Value: !Ref FrontendBucket

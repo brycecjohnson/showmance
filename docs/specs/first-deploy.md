@@ -70,7 +70,7 @@ throttles requests. Room codes are long enough that guessing one is not practica
 **R7. A deploy can't quietly ship the demo (A10).** A production build without an
 API address fails. The setup guide lists every permission the deploy needs.
 
-**R8. The name is Forkd.** No screen, resource name or document calls the app
+**R8. The name is Forkd.** *(Later that day it became Hungerly.)* No screen, resource name or document calls the app
 Showmance, except where the history is being told.
 
 ## Design

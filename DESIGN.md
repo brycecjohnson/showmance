@@ -1,4 +1,4 @@
-# Forkd 🍴❤️
+# Hungerly 🍴❤️
 
 **Tagline:** *Swipe together. Eat together.*
 
@@ -320,7 +320,7 @@ long before any Google or AWS work.
 
 ## Open Questions
 
-1. **Name** — decided 2026-07-03: Forkd.
+1. **Name** — Forkd was chosen 2026-07-03, then Hungerly on 2026-12-30.
 2. **Deck exhaustion** — small towns can run out of restaurants fast. MVP
    answer: "You've seen everything nearby — widen your radius?" prompt.
    Acceptable?

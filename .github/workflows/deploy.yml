@@ -1,8 +1,8 @@
-name: Deploy Forkd
+name: Deploy Hungerly
 
 # Manual trigger only — safe to leave in the repo before AWS is set up.
 # Run from GitHub's mobile app or the Actions tab on github.com:
-# Actions -> Deploy Forkd -> Run workflow -> pick backend/frontend/both.
+# Actions -> Deploy Hungerly -> Run workflow -> pick backend/frontend/both.
 on:
   workflow_dispatch:
     inputs:
@@ -54,7 +54,7 @@ jobs:
         working-directory: backend
         run: |
           sam deploy \
-            --stack-name forkd \
+            --stack-name hungerly \
             --resolve-s3 \
             --capabilities CAPABILITY_IAM \
             --no-confirm-changeset \
@@ -63,7 +63,7 @@ jobs:
       - name: Read stack outputs
         id: outputs
         run: |
-          API_URL=$(aws cloudformation describe-stacks --stack-name forkd \
+          API_URL=$(aws cloudformation describe-stacks --stack-name hungerly \
             --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
           echo "api-url=$API_URL" >> "$GITHUB_OUTPUT"
 
@@ -94,7 +94,7 @@ jobs:
           # otherwise read it straight from the already-deployed stack.
           URL="${{ needs.deploy-backend.outputs.api-url }}"
           if [ -z "$URL" ]; then
-            URL=$(aws cloudformation describe-stacks --stack-name forkd \
+            URL=$(aws cloudformation describe-stacks --stack-name hungerly \
               --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
           fi
           # A missing address would build the demo with made-up restaurants
@@ -120,17 +120,17 @@ jobs:
 
       - name: Sync to S3
         run: |
-          BUCKET=$(aws cloudformation describe-stacks --stack-name forkd \
+          BUCKET=$(aws cloudformation describe-stacks --stack-name hungerly \
             --query "Stacks[0].Outputs[?OutputKey=='FrontendBucketName'].OutputValue" --output text)
           aws s3 sync frontend/dist "s3://$BUCKET" --delete
 
       - name: Invalidate CloudFront cache
         run: |
-          DIST_ID=$(aws cloudformation describe-stacks --stack-name forkd \
+          DIST_ID=$(aws cloudformation describe-stacks --stack-name hungerly \
             --query "Stacks[0].Outputs[?OutputKey=='FrontendDistributionId'].OutputValue" --output text)
           aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*"
 
       - name: Print live URL
         run: |
-          aws cloudformation describe-stacks --stack-name forkd \
+          aws cloudformation describe-stacks --stack-name hungerly \
             --query "Stacks[0].Outputs[?OutputKey=='FrontendUrl'].OutputValue" --output text

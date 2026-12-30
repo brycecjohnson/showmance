@@ -60,10 +60,10 @@ export const CARDS_PREFETCH_THRESHOLD = 5;
 export const CARDS_BATCH_SIZE = 20;
 
 export const STORAGE_KEYS = {
-  ROOM_CODE: 'forkd_room_code',
-  PARTNER_ID: 'forkd_partner_id',
-  ONBOARDING_COMPLETE: 'forkd_onboarding_complete',
-  LAST_SEEN_MATCHES: 'forkd_last_seen_matches',
-  UNSAVED_SWIPES: 'forkd_unsaved_swipes',
-  INSTALL_DISMISSED: 'forkd_install_dismissed',
+  ROOM_CODE: 'hungerly_room_code',
+  PARTNER_ID: 'hungerly_partner_id',
+  ONBOARDING_COMPLETE: 'hungerly_onboarding_complete',
+  LAST_SEEN_MATCHES: 'hungerly_last_seen_matches',
+  UNSAVED_SWIPES: 'hungerly_unsaved_swipes',
+  INSTALL_DISMISSED: 'hungerly_install_dismissed',
 } as const;

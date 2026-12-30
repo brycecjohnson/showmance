@@ -1,4 +1,4 @@
-# Forkd review
+# Hungerly review
 
 Reviewed 2026-12-29 at commit `984bd52`. The list below is kept up to date; the
 details further down describe the app as it was on that day.

@@ -1,4 +1,4 @@
-# Forkd 🍴
+# Hungerly 🍴
 
 **Swipe together. Eat together.**
 
@@ -40,7 +40,9 @@ The app has not been deployed yet. Set these up once, then run the workflow.
 
 1. **Google key.** Create a Google Cloud project, enable **Places API (New)** and
    **Geocoding API**, and create an API key restricted to those two.
-2. **Google daily quotas.** On the Quotas page of each API, set a limit per day.
+2. **Google daily quotas (if your account allows it).** On the Quotas page of each
+   API, set a limit per day. Some accounts, such as free trials, show every limit as
+   not adjustable; then the backend's own limit is the cover.
    Google suggests the monthly free allowance divided by 31: 32 a day for nearby
    search, place details and photos, and 322 for geocoding. The backend also stops
    itself just under the monthly allowance (`MONTHLY_LIMITS` in
@@ -48,20 +50,21 @@ The app has not been deployed yet. Set these up once, then run the workflow.
    check, but it only sends an email.
 3. **Store the key** in AWS Systems Manager Parameter Store as
    `/forkd/google-api-key`, type **String** (the template can't read SecureString).
-   After changing it, deploy the backend again.
+   After changing it, deploy the backend again. (`forkd` is the app's earlier name.)
 4. **AWS access.** Create an IAM user with the policy in
-   [`docs/deploy-policy.json`](docs/deploy-policy.json). It covers only Forkd's own
+   [`docs/deploy-policy.json`](docs/deploy-policy.json). It covers only Hungerly's own
    resources, except CloudFront, and it can create IAM roles whose names start with
-   `forkd-`, so guard its keys like an admin's. The policy hasn't been tried in a
+   `hungerly-`, so guard its keys like an admin's. The policy hasn't been tried in a
    real deploy yet.
 5. **GitHub secrets.** Add `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
    `AWS_REGION` to the repository.
-6. **Run it:** Actions, **Deploy Forkd**, **Run workflow**, `both`. This works from
+6. **Run it:** Actions, **Deploy Hungerly**, **Run workflow**, `both`. This works from
    the GitHub mobile app. It tests, builds and deploys the backend and then the
    frontend, and prints the public address.
 
 ## History
 
-Forkd began in March 2026 as Showmance, which matched couples on movies and shows.
-It became a restaurant app in July. The first part of the Git history is the old
+Hungerly began in March 2026 as Showmance, which matched couples on movies and shows.
+It became a restaurant app called Forkd in July, and took its current name just before
+its first deploy in December. The first part of the Git history is the old
 product.

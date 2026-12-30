@@ -1,5 +1,5 @@
 const CACHE_VERSION = 4;
-const STATIC_CACHE = `forkd-static-v${CACHE_VERSION}`;
+const STATIC_CACHE = `hungerly-static-v${CACHE_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_URLS = [

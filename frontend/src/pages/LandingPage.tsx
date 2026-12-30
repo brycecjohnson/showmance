@@ -42,7 +42,7 @@ export function LandingPage() {
   return (
     <div className="landing">
       <div className="landing__content">
-        <h1 className="landing__title">Forkd</h1>
+        <h1 className="landing__title">Hungerly</h1>
         <p className="landing__tagline">Swipe together. Eat together.</p>
         <p className="landing__description">
           Can't decide where to eat? Swipe on nearby restaurants with your
