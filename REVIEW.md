@@ -13,7 +13,7 @@ only appear with real data, and a few already show up in the demo.
 
 - Build passes. 28 frontend and 44 backend tests pass. The SAM template lints clean.
 - Lint has 3 old problems (`PosterImage.tsx`, `RoomContext.tsx`).
-- The backend has never run against real Google or AWS.
+- The GitHub deploy workflow has never run. The first deploy was done by hand.
 
 **Recommended order:** fix section A, merge the PR, deploy, then use it for real
 dinners before starting on the App Store.

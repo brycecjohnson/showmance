@@ -13,6 +13,7 @@ Raw material for writing about it, so it includes the parts that went wrong.
 | Dec 29 to 30 | The first four problems were fixed, without a spec | PRs 2 and 3 |
 | Dec 30 | A spec was written for the first deploy, committed, and then built | `docs/specs/first-deploy.md`, PR 4 |
 | Dec 30 | Forkd was renamed Hungerly, because an app called Forkd already existed | `docs/decisions.md` |
+| Dec 30 | First deploy to AWS. Two simulated phones swiped on real restaurants and matched, and the database held only place IDs. It also showed 4-second cold starts, fixed by giving each function more memory | `backend/template.yaml` |
 
 ## What the first spec changed
 
@@ -29,7 +30,8 @@ Raw material for writing about it, so it includes the parts that went wrong.
 
 ## What isn't proven yet
 
-- The backend has never run against real Google or AWS.
+- The GitHub deploy workflow has never run. The first deploy was done by hand.
+- The app has been checked in a phone-sized browser, not yet on a real phone.
 - Nobody has used the app for a real dinner.
 - Most of the app was built from a design document, not from specs. Only the
   first-deploy work was spec first.

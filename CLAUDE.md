@@ -24,9 +24,9 @@ Read `DESIGN.md` and the current spec before making any architectural decisions.
 
 - **Stage 1 (done)**: frontend domain swap on mock data + rebrand
 - **Stage 2 (done)**: location capture + settings screens
-- **Stage 3 (code done, never deployed)**: backend on Google Places, reworked by
-  `docs/specs/first-deploy.md`. Tested against moto + stubbed Google HTTP, not yet
-  against real Google or AWS. Setup steps are in `README.md`.
+- **Stage 3 (done, deployed 2026-12-30)**: backend on Google Places, reworked by
+  `docs/specs/first-deploy.md`. Live at https://d3u2pjovpqhjh0.cloudfront.net (stack `hungerly`,
+  us-east-1). Setup steps are in `README.md`.
 - **Stage 4 (next)**: production polish + real-device shakedown
 
 ## Tech Stack Decisions (Finalized)

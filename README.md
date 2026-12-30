@@ -36,7 +36,8 @@ python3 -m venv .venv && .venv/bin/pip install pytest moto boto3
 
 ## Deploying
 
-The app has not been deployed yet. Set these up once, then run the workflow.
+The app is live at <https://d3u2pjovpqhjh0.cloudfront.net>. The first deploy, on 2026-12-30, ran SAM
+by hand; the GitHub workflow below has not been run yet. To use it, set these up once.
 
 1. **Google key.** Create a Google Cloud project, enable **Places API (New)** and
    **Geocoding API**, and create an API key restricted to those two.

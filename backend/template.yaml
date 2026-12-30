@@ -5,7 +5,7 @@ Description: Hungerly - Couples restaurant matching PWA backend
 Globals:
   Function:
     Runtime: python3.12
-    MemorySize: 128
+    MemorySize: 512
     Timeout: 10
     Environment:
       Variables:
