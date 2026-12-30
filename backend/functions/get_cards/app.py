@@ -2,25 +2,29 @@
 
 Pipeline:
 1. Load room (must have a location) + all members' cuisine preferences
-2. Pick cuisine groups: intersection of members' likes, falling back to the
-   union, falling back to a generic spread (capped for cost control)
-3. One cached nearby search per cuisine group (geohash-bucketed, 24h TTL)
+2. Pick cuisines: intersection of members' likes, falling back to the
+   union, falling back to a generic spread
+3. Search them a few at a time (cost control), one cached nearby search per
+   cuisine (geohash-bucketed, 24h TTL), moving on to the next few only once
+   the member has no cards left from the earlier ones
 4. Merge + dedupe by place_id
 5. Drop places anyone's dislikes rule out, filter by room price levels,
-   exclude places this member already swiped
+   exclude places this member already swiped or already holds (?exclude=)
 6. Rank (rating blended with distance) and return a batch of 20 with photos
 """
+
+import hashlib
 
 from shared.dynamo import get_item, query_pk
 from shared.response import success, error, not_found, server_error
 from shared.validation import (
-    get_path_param, get_partner_id, is_valid_room_code, is_member,
+    get_path_param, get_partner_id, get_query_param, is_valid_room_code, is_member,
     VALID_CUISINES,
 )
 from shared import places
 
 BATCH_SIZE = 20
-MAX_CUISINE_SEARCHES = 6  # cost cap: nearby searches per deck build
+CUISINES_PER_ROUND = 6  # cost control: cuisines searched before checking for cards
 # Default spread when nobody has liked cuisines yet
 DEFAULT_CUISINES = ["pizza", "mexican", "burgers", "sushi", "italian", "bbq"]
 
@@ -50,42 +54,30 @@ def handler(event, context):
         price_levels = {int(p) for p in room.get("price_levels", [])}
 
         cuisine_ids, disliked = _choose_cuisines(code)
+        disliked_types = _types_for(disliked)
 
-        # One cached search per cuisine group
-        seen: dict[str, dict] = {}
-        for cuisine_id in cuisine_ids:
-            for place in places.nearby_search(
-                origin["lat"], origin["lng"], radius_m, cuisine_id
-            ):
-                card = places.extract_card(place, origin["lat"], origin["lng"])
-                if card and card["place_id"] not in seen:
-                    seen[card["place_id"]] = card
-
-        pool = list(seen.values())
-
-        # Price filter (cards with unknown price, or that are free, pass
-        # through — a $0 place is within any budget the user set)
-        if price_levels:
-            pool = [
-                c for c in pool
-                if c["price_level"] is None
-                or c["price_level"] == 0
-                or c["price_level"] in price_levels
-            ]
-
-        # Drop places matching a cuisine everyone disliked. Match on the raw
-        # Places API types (card["_types"]), not the display "cuisines"
-        # labels — those are capped to 3 entries for the card UI, so a
-        # disliked type on a place with 4+ types could be truncated off
-        # before the label-based filter ever saw it.
-        if disliked:
-            disliked_types = _types_for(disliked)
-            pool = [c for c in pool if not c["_types"] & disliked_types]
-
-        # Exclude what this member already swiped
+        # Skip what this member already swiped, plus what their phone says it
+        # is holding or has just dismissed (that swipe may still be saving)
         swiped_item = get_item(f"ROOM#{code}", f"SWIPED#restaurant#{member_id}")
-        swiped_ids = set(swiped_item.get("swiped_ids", [])) if swiped_item else set()
-        pool = [c for c in pool if c["place_id"] not in swiped_ids]
+        skip_ids = set(swiped_item.get("swiped_ids", [])) if swiped_item else set()
+        skip_ids |= set((get_query_param(event, "exclude") or "").split(","))
+
+        # Work through the cuisines a round at a time until one has cards left
+        pool = []
+        searched = 0
+        while not pool and searched < len(cuisine_ids):
+            round_ids = cuisine_ids[searched:searched + CUISINES_PER_ROUND]
+            searched += len(round_ids)
+            pool = [
+                c for c in _search(round_ids, origin, radius_m)
+                if c["place_id"] not in skip_ids
+                and _within_budget(c, price_levels)
+                # Match dislikes on the raw Places API types, not the display
+                # "cuisines" labels — those are capped to 3 entries for the
+                # card UI, so a disliked type on a place with 4+ types could
+                # be truncated off before a label-based filter ever saw it.
+                and not c["_types"] & disliked_types
+            ]
 
         # Rank: rating first, gently penalized by distance
         pool.sort(key=_score, reverse=True)
@@ -102,7 +94,7 @@ def handler(event, context):
 
         return success({
             "cards": batch,
-            "has_more": len(pool) > BATCH_SIZE,
+            "has_more": len(pool) > BATCH_SIZE or searched < len(cuisine_ids),
         })
 
     except Exception as e:
@@ -110,10 +102,32 @@ def handler(event, context):
         return server_error("Failed to load restaurants")
 
 
+def _search(cuisine_ids: list[str], origin: dict, radius_m: int) -> list[dict]:
+    """One cached nearby search per cuisine, merged and deduped by place_id."""
+    seen: dict[str, dict] = {}
+    for cuisine_id in cuisine_ids:
+        for place in places.nearby_search(
+            origin["lat"], origin["lng"], radius_m, cuisine_id
+        ):
+            card = places.extract_card(place, origin["lat"], origin["lng"])
+            if card and card["place_id"] not in seen:
+                seen[card["place_id"]] = card
+    return list(seen.values())
+
+
+def _within_budget(card: dict, price_levels: set) -> bool:
+    """Unknown prices pass, and so do free places: $0 is within any budget."""
+    return (
+        not price_levels
+        or card["price_level"] in (None, 0)
+        or card["price_level"] in price_levels
+    )
+
+
 def _choose_cuisines(code: str) -> tuple[list[str], set]:
     """Pick cuisine groups from members' preferences.
 
-    Returns (cuisine ids to search, cuisines disliked by every member).
+    Returns (cuisine ids in search order, cuisines disliked by every member).
     """
     prefs_items = query_pk(f"ROOM#{code}", sk_prefix="PREFS#")
 
@@ -134,8 +148,13 @@ def _choose_cuisines(code: str) -> tuple[list[str], set]:
     if not chosen:
         chosen = set(DEFAULT_CUISINES) - disliked_by_all
 
-    # Deterministic order, capped for cost
-    return sorted(chosen)[:MAX_CUISINE_SEARCHES], disliked_by_all
+    # Mixed order rather than alphabetical, so early decks aren't always BBQ
+    # and breakfast. Keyed on the room so that both partners work through the
+    # cuisines in the same order and can match on the same places.
+    def room_order(cuisine_id: str) -> str:
+        return hashlib.sha256(f"{code}:{cuisine_id}".encode()).hexdigest()
+
+    return sorted(chosen, key=room_order), disliked_by_all
 
 
 def _types_for(cuisine_ids: set) -> set:

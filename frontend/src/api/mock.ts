@@ -151,8 +151,10 @@ export const mock = {
     return delay(undefined as unknown as void);
   },
 
-  getCards(_code: string): Promise<{ cards: RestaurantCard[]; has_more: boolean }> {
-    const filtered = MOCK_CARDS.filter((c) => !mockSwiped.has(c.place_id));
+  getCards(_code: string, exclude: string[] = []): Promise<{ cards: RestaurantCard[]; has_more: boolean }> {
+    const filtered = MOCK_CARDS.filter(
+      (c) => !mockSwiped.has(c.place_id) && !exclude.includes(c.place_id),
+    );
     // Shuffle, then attach distances from the room's current location
     const shuffled = [...filtered].sort(() => Math.random() - 0.5).map(withDistance);
     return delay({ cards: shuffled, has_more: shuffled.length > 0 });

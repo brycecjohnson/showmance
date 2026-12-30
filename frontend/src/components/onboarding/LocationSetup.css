@@ -48,6 +48,9 @@
 
 .location-setup__input {
   flex: 1;
+  /* Inputs have an intrinsic width; without this the row can't shrink and
+     pushes the Set button off the edge of phone screens. */
+  min-width: 0;
   min-height: 48px;
   padding: 0 1rem;
   border-radius: var(--radius-md, 12px);

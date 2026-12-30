@@ -7,7 +7,12 @@ interface GetCardsResponse {
   has_more: boolean;
 }
 
-export function getCards(code: string): Promise<GetCardsResponse> {
-  if (MOCK_ENABLED) return mock.getCards(code);
-  return get<GetCardsResponse>(`/cards/${code}`);
+/** `exclude`: places this device already has or just dismissed, which the
+ *  server may not know about yet because the swipe is still saving. */
+export function getCards(code: string, exclude: string[] = []): Promise<GetCardsResponse> {
+  if (MOCK_ENABLED) return mock.getCards(code, exclude);
+  const query = exclude.length
+    ? `?exclude=${exclude.map(encodeURIComponent).join(',')}`
+    : '';
+  return get<GetCardsResponse>(`/cards/${code}${query}`);
 }
