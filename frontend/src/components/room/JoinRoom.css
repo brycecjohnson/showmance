@@ -43,3 +43,10 @@
   text-align: center;
   margin: 0;
 }
+
+.join-room__hint {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  text-align: center;
+  margin: 0;
+}

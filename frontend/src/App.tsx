@@ -8,6 +8,7 @@ import { OnboardingPage } from './pages/OnboardingPage';
 import { SwipePage } from './pages/SwipePage';
 import { MatchesPage } from './pages/MatchesPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { RejoinPage } from './pages/RejoinPage';
 import { ProtectedRoute } from './components/room/ProtectedRoute';
 import { InstallPrompt } from './components/ui/InstallPrompt';
 import { UpdateToast } from './components/ui/UpdateToast';
@@ -39,6 +40,7 @@ function AnimatedRoutes() {
       >
         <Routes location={location}>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/rejoin" element={<RejoinPage />} />
           <Route
             path="/onboarding"
             element={

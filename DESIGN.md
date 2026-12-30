@@ -178,9 +178,14 @@ GSI1 unchanged in shape: `GSI1PK=ROOM#{code}#MATCHES#restaurant`,
 **Group-ready room model:** `partner_1_id`/`partner_2_id` are replaced by a
 `members` map (`member_id → {joined_at}`) with `max_members` (2 for MVP).
 Match detection generalizes from "did the other partner right-swipe?" to
-"count right-swipes for this place == member count" — a cheap
+"every current member right-swiped this place" — a cheap
 `Query begins_with(SWIPE#restaurant#{place_id}#)` on each right-swipe. Adding
 groups later is a config change (`max_members`), not a migration.
+
+**Coming back to a room:** the member id is the only credential, so Settings
+offers a private rejoin link (`/rejoin#EATS-XXXX.{member_id}`) that restores the
+same identity after clearing browser data or changing phones. The id sits in
+the URL fragment so that it never reaches server logs. Leaving the room ends it.
 
 ### API Endpoints
 
@@ -188,7 +193,8 @@ groups later is a config change (`max_members`), not a migration.
 |--------|----------|--------|
 | POST | `/rooms` | reused (new code prefix `EATS-`) |
 | POST | `/rooms/{code}/join` | reused (members model) |
-| GET | `/rooms/{code}` | reused |
+| POST | `/rooms/{code}/leave` | **new** — frees the member's slot, removes their tastes; matches stay |
+| GET | `/rooms/{code}` | reused; `onboarding_complete` is per member |
 | PUT | `/rooms/{code}/location` | **new** — set lat/lng or address (server geocodes), radius |
 | POST | `/rooms/{code}/preferences` | payload becomes cuisines + price levels |
 | GET | `/cards/{code}` | **rewritten** — nearby search by room location × liked cuisines × price, cached, exclusion-filtered, ranked. Searches 6 cuisines at a time and moves on when those run out; `?exclude=` lists places the phone already holds |

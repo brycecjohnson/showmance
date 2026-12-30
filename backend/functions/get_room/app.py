@@ -29,6 +29,9 @@ def handler(event, context):
         partner_number = int(members[member_id].get("number", 1))
         other_partner_joined = int(room.get("member_count", 1)) > 1
 
+        # Lets a rejoining phone skip setup this member already did
+        prefs = get_item(f"ROOM#{code}", f"PREFS#{member_id}") or {}
+
         location = parse_stored_location(room.get("location"))
         radius_m = room.get("radius_m", 8047)
 
@@ -37,7 +40,7 @@ def handler(event, context):
             "partner_number": partner_number,
             "other_partner_joined": other_partner_joined,
             "created_at": room.get("created_at"),
-            "onboarding_complete": room.get("onboarding_complete", False),
+            "onboarding_complete": "cuisines_liked" in prefs,
             "is_solo": room.get("is_solo", False),
             "location": location,
             "radius_m": int(radius_m),

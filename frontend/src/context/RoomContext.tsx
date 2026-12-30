@@ -10,6 +10,7 @@ import type { Room } from '../types/room';
 import * as storage from '../utils/storage';
 import * as roomsApi from '../api/rooms';
 import { ApiError } from '../api/client';
+import type { RejoinDetails } from '../utils/rejoin';
 
 interface RoomContextValue {
   roomCode: string | null;
@@ -22,13 +23,22 @@ interface RoomContextValue {
   sessionEnded: boolean;
   clearSessionEnded: () => void;
   createRoom: (solo?: boolean) => Promise<void>;
-  joinRoom: (code: string) => Promise<void>;
+  /** Resolves to whether it worked; the reason for a failure is in `error`. */
+  joinRoom: (code: string) => Promise<boolean>;
+  /** Come back as an existing member, from a private rejoin link. */
+  rejoinRoom: (link: RejoinDetails) => Promise<boolean>;
   loadRoom: () => Promise<void>;
   updateLocation: (params: roomsApi.SetLocationParams) => Promise<void>;
-  leaveRoom: () => void;
+  /** Rejects, keeping the session, if the server could not be told. */
+  leaveRoom: () => Promise<void>;
 }
 
 const RoomContext = createContext<RoomContextValue | null>(null);
+
+/** The room is gone, or this member is no longer in it. */
+function isNotInRoom(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 404 || err.status === 403);
+}
 
 export function RoomProvider({ children }: { children: ReactNode }) {
   const [roomCode, setRoomCode] = useState<string | null>(
@@ -56,7 +66,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       // Room deleted server-side, or this device's saved membership is stale
       // (403). There's no recovering in place — clear the dead session so
       // ProtectedRoute bounces to the landing page instead of getting stuck.
-      if (err instanceof ApiError && (err.status === 404 || err.status === 403)) {
+      if (isNotInRoom(err)) {
         storage.clearSession();
         setRoomCode(null);
         setPartnerId(null);
@@ -95,8 +105,34 @@ export function RoomProvider({ children }: { children: ReactNode }) {
       storage.setPartnerId(data.partner_id);
       setRoomCode(code);
       setPartnerId(data.partner_id);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to join room');
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const rejoinRoom = useCallback(async (link: RejoinDetails) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await roomsApi.getRoom(link.roomCode, link.partnerId);
+      storage.setRoomCode(link.roomCode);
+      storage.setPartnerId(link.partnerId);
+      storage.setOnboardingComplete(data.onboarding_complete);
+      setRoomCode(link.roomCode);
+      setPartnerId(link.partnerId);
+      setRoom(data);
+      return true;
+    } catch (err) {
+      setError(
+        isNotInRoom(err)
+          ? 'This rejoin link no longer works. Join with the room code instead.'
+          : "Couldn't rejoin. Check your connection and try again.",
+      );
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -113,7 +149,17 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const leaveRoom = useCallback(() => {
+  const leaveRoom = useCallback(async () => {
+    const code = storage.getRoomCode();
+    if (code) {
+      try {
+        await roomsApi.leaveRoom(code);
+      } catch (err) {
+        // Forgetting the room while the server still counts us as a member
+        // would use up the slot for good, so only go on if we're already out.
+        if (!isNotInRoom(err)) throw err;
+      }
+    }
     storage.clearSession();
     setRoomCode(null);
     setPartnerId(null);
@@ -139,6 +185,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         clearSessionEnded,
         createRoom,
         joinRoom,
+        rejoinRoom,
         loadRoom,
         updateLocation,
         leaveRoom,

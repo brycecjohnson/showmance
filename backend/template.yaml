@@ -140,6 +140,21 @@ Resources:
             Path: /rooms/{code}/join
             Method: POST
 
+  LeaveRoomFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: forkd-leave-room
+      Handler: app.handler
+      CodeUri: functions/leave_room/
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ForkdApi
+            Path: /rooms/{code}/leave
+            Method: POST
+
   GetRoomFunction:
     Type: AWS::Serverless::Function
     Properties:

@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useRoomContext } from '../../context/RoomContext';
+import { parseRejoinLink } from '../../utils/rejoin';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import './JoinRoom.css';
+
+const ROOM_CODE_LENGTH = 'EATS-XXXX'.length;
 
 interface JoinRoomProps {
   onJoined: () => void;
@@ -10,20 +13,26 @@ interface JoinRoomProps {
 }
 
 export function JoinRoom({ onJoined, onBack }: JoinRoomProps) {
-  const { joinRoom, isLoading, error } = useRoomContext();
+  const { joinRoom, rejoinRoom, isLoading, error } = useRoomContext();
   const [code, setCode] = useState('');
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = code.trim().toUpperCase();
     if (!trimmed) return;
-    await joinRoom(trimmed);
-    onJoined();
+    if (await joinRoom(trimmed)) onJoined();
   };
 
-  const formatCode = (value: string) => {
+  const handleChange = async (value: string) => {
+    // The installed app can't be opened from a link, so take one pasted here
+    const link = parseRejoinLink(value);
+    if (link) {
+      setCode(link.roomCode);
+      if (await rejoinRoom(link)) onJoined();
+      return;
+    }
     const clean = value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
-    setCode(clean);
+    setCode(clean.slice(0, ROOM_CODE_LENGTH));
   };
 
   return (
@@ -37,13 +46,13 @@ export function JoinRoom({ onJoined, onBack }: JoinRoomProps) {
         type="text"
         placeholder="EATS-XXXX"
         value={code}
-        onChange={(e) => formatCode(e.target.value)}
-        maxLength={9}
+        onChange={(e) => handleChange(e.target.value)}
         autoCapitalize="characters"
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
       />
+      <p className="join-room__hint">Been here before? Paste your rejoin link.</p>
       {error && <p className="join-room__error">{error}</p>}
       <Button type="submit" disabled={isLoading || code.length < 6} fullWidth size="lg">
         {isLoading ? <Spinner size="sm" /> : 'Join Room'}

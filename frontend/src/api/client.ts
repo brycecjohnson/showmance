@@ -11,6 +11,16 @@ class ApiError extends Error {
   }
 }
 
+/** The API sends `{"error": "..."}`; anything else is shown as it came. */
+function errorMessage(body: string): string {
+  try {
+    const parsed = JSON.parse(body);
+    return typeof parsed?.error === 'string' ? parsed.error : body;
+  } catch {
+    return body;
+  }
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -28,14 +38,14 @@ async function request<T>(
 
   if (!response.ok) {
     const body = await response.text();
-    throw new ApiError(response.status, body || response.statusText);
+    throw new ApiError(response.status, errorMessage(body) || response.statusText);
   }
 
   return response.json();
 }
 
-export function get<T>(path: string): Promise<T> {
-  return request<T>(path, { method: 'GET' });
+export function get<T>(path: string, headers?: Record<string, string>): Promise<T> {
+  return request<T>(path, { method: 'GET', headers });
 }
 
 export function post<T>(path: string, body?: unknown): Promise<T> {

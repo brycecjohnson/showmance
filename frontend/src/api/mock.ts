@@ -116,6 +116,10 @@ export const mock = {
     return delay({ partner_id: uuid() });
   },
 
+  leaveRoom(_code: string): Promise<void> {
+    return delay(undefined as unknown as void);
+  },
+
   getRoom(code: string): Promise<Room> {
     return delay({
       room_code: code,

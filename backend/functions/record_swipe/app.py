@@ -104,7 +104,9 @@ def handler(event, context):
                     s["partner_id"] for s in swipes
                     if s.get("direction") == "right"
                 }
-                matched = len(right_swipers) >= member_count
+                # Compare ids, not counts: swipes from someone who has since
+                # left the room must not stand in for a current member's.
+                matched = set(room.get("members") or {}) <= right_swipers
             # else: non-solo room with only 1 member joined so far (partner
             # hasn't accepted the invite) — there's no one to mutually match
             # with yet, so `matched` stays False.
