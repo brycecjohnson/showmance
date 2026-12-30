@@ -1,6 +1,6 @@
 import { get, patch } from './client';
 import { mock, MOCK_ENABLED } from './mock';
-import type { Match } from '../types/match';
+import type { Match, MatchSummary } from '../types/match';
 
 interface GetMatchesResponse {
   matches: Match[];
@@ -13,6 +13,12 @@ interface TonightsPickResponse {
 export function getMatches(code: string): Promise<GetMatchesResponse> {
   if (MOCK_ENABLED) return mock.getMatches(code);
   return get<GetMatchesResponse>(`/matches/${code}`);
+}
+
+/** Which matches exist, without the restaurant details that cost Google calls. */
+export function getMatchSummary(code: string): Promise<{ matches: MatchSummary[] }> {
+  if (MOCK_ENABLED) return mock.getMatches(code);
+  return get<{ matches: MatchSummary[] }>(`/matches/${code}?summary=1`);
 }
 
 export function updateMatch(

@@ -57,14 +57,11 @@ def table():
 
         # Reset cached module state between tests
         import shared.dynamo as dynamo
-        import shared.places as places
         dynamo._table = None
-        places._mem_cache.clear()
 
         yield boto3.resource("dynamodb").Table("forkd-test")
 
         dynamo._table = None
-        places._mem_cache.clear()
 
 
 _module_cache = {}
@@ -126,3 +123,49 @@ def located_room(room):
         None,
     )
     return code, member_a, member_b
+
+
+def google_place(place_id, name="Terra Rossa", types=("italian_restaurant",), rating=4.6,
+                 price="PRICE_LEVEL_EXPENSIVE", lat=30.2663, lng=-97.7431):
+    """A place as Google returns it, with a photo that needs a credit."""
+    return {
+        "id": place_id,
+        "displayName": {"text": name},
+        "types": [*types, "restaurant"],
+        "location": {"latitude": lat, "longitude": lng},
+        "rating": rating,
+        "userRatingCount": 900,
+        "priceLevel": price,
+        "shortFormattedAddress": "412 Congress Ave, Austin",
+        "googleMapsUri": f"https://maps.google.com/?cid={place_id}",
+        "photos": [{
+            "name": f"places/{place_id}/photos/secret-name",
+            "authorAttributions": [
+                {"displayName": "Ana Photographer", "uri": "//maps.google.com/maps/contrib/1"},
+            ],
+        }],
+    }
+
+
+PHOTO_URL = "https://lh3.googleusercontent.com/photo123"
+
+
+@pytest.fixture()
+def google(monkeypatch):
+    """A stand-in for Google. Returns the list of requested URLs.
+
+    Any place ID has details; every nearby search finds the same one place.
+    """
+    import shared.places as places
+    calls = []
+
+    def fake_http(url, method="GET", body=None, headers=None):
+        calls.append(url)
+        if "searchNearby" in url:
+            return {"places": [google_place("place-1", types=body["includedTypes"])]}
+        if "/media" in url:  # before the details check: these also contain /places/{id}
+            return {"photoUri": PHOTO_URL}
+        return google_place(url.rsplit("/", 1)[1])
+
+    monkeypatch.setattr(places, "_http_json", fake_http)
+    return calls

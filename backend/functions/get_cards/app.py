@@ -4,19 +4,24 @@ Pipeline:
 1. Load room (must have a location) + all members' cuisine preferences
 2. Pick cuisines: intersection of members' likes, falling back to the
    union, falling back to a generic spread
-3. Search them a few at a time (cost control), one cached nearby search per
-   cuisine (geohash-bucketed, 24h TTL), moving on to the next few only once
-   the member has no cards left from the earlier ones
-4. Merge + dedupe by place_id
-5. Drop places anyone's dislikes rule out, filter by room price levels,
-   exclude places this member already swiped or already holds (?exclude=)
+3. Leave out cuisines this member has finished, going by the place IDs that
+   earlier searches returned
+4. Search the rest a few at a time (cost control), live, moving on to the next
+   few only if the member has no cards left from those
+5. Drop places outside the radius or budget, or that everyone's dislikes rule
+   out, and ones this member already swiped or already holds (?exclude=)
 6. Rank (rating blended with distance) and return a batch of 20 with photos
+
+If a search fails and there are no cards to show, the reply is an error, never
+an empty deck: "no restaurants left" must not be how an outage looks.
 """
 
 import hashlib
+import json
+import time
 
-from shared.dynamo import get_item, query_pk
-from shared.response import success, error, not_found, server_error
+from shared.dynamo import get_item, put_item, query_pk
+from shared.response import success, error, not_found, server_error, unavailable
 from shared.validation import (
     get_path_param, get_partner_id, get_query_param, is_valid_room_code, is_member,
     VALID_CUISINES,
@@ -24,7 +29,9 @@ from shared.validation import (
 from shared import places
 
 BATCH_SIZE = 20
+METERS_PER_MILE = 1609.344
 CUISINES_PER_ROUND = 6  # cost control: cuisines searched before checking for cards
+SEEN_TTL = 24 * 3600  # how long a search's place IDs stand in for searching again
 # Default spread when nobody has liked cuisines yet
 DEFAULT_CUISINES = ["pizza", "mexican", "burgers", "sushi", "italian", "bbq"]
 
@@ -32,7 +39,7 @@ DEFAULT_CUISINES = ["pizza", "mexican", "burgers", "sushi", "italian", "bbq"]
 def handler(event, context):
     code = get_path_param(event, "code")
     if not code or not is_valid_room_code(code):
-        return error("Invalid room code. Expected format: EATS-XXXX")
+        return error("Invalid room code. Expected format: EATS-XXXXXX")
 
     member_id = get_partner_id(event)
     if not member_id:
@@ -62,57 +69,91 @@ def handler(event, context):
         skip_ids = set(swiped_item.get("swiped_ids", [])) if swiped_item else set()
         skip_ids |= set((get_query_param(event, "exclude") or "").split(","))
 
-        # Work through the cuisines a round at a time until one has cards left
-        pool = []
-        searched = 0
-        while not pool and searched < len(cuisine_ids):
-            round_ids = cuisine_ids[searched:searched + CUISINES_PER_ROUND]
-            searched += len(round_ids)
-            pool = [
-                c for c in _search(round_ids, origin, radius_m)
-                if c["place_id"] not in skip_ids
-                and _within_budget(c, price_levels)
-                # Match dislikes on the raw Places API types, not the display
-                # "cuisines" labels — those are capped to 3 entries for the
-                # card UI, so a disliked type on a place with 4+ types could
-                # be truncated off before a label-based filter ever saw it.
-                and not c["_types"] & disliked_types
-            ]
+        # Place IDs each cuisine's last search returned. IDs are the one thing
+        # Google lets us keep, and enough to tell when a cuisine is used up.
+        seen_key = _seen_key(origin, radius_m, price_levels, disliked)
+        seen = _load_seen(code, seen_key)
+        remaining = [
+            c for c in cuisine_ids if c not in seen or set(seen[c]) - skip_ids
+        ]
+
+        pool = {}
+        failed = False
+        while not pool and remaining and not failed:
+            round_ids = remaining[:CUISINES_PER_ROUND]
+            remaining = remaining[CUISINES_PER_ROUND:]
+            results = places.search_nearby(
+                origin["lat"], origin["lng"], radius_m, round_ids
+            )
+            for cuisine_id, found in results.items():
+                if found is None:
+                    failed = True
+                    continue
+                cards = [
+                    c for c in (places.extract_card(p, origin) for p in found)
+                    if c and _within_radius(c, origin, radius_m)
+                    and _within_budget(c, price_levels)
+                    # Match dislikes on the raw Places API types, not the display
+                    # "cuisines" labels, which are capped to 3 for the card UI
+                    and not c["_types"] & disliked_types
+                ]
+                seen[cuisine_id] = [c["place_id"] for c in cards]
+                pool.update(
+                    {c["place_id"]: c for c in cards if c["place_id"] not in skip_ids}
+                )
+            _save_seen(code, seen_key, seen)
+
+        if failed and not pool:
+            return unavailable()
 
         # Rank: rating first, gently penalized by distance
-        pool.sort(key=_score, reverse=True)
-
-        batch = pool[:BATCH_SIZE]
-
-        # Resolve photos only for the cards we actually return (cached per photo);
-        # strip internal fields before they reach the frontend
-        for card in batch:
-            photo_name = card.pop("_photo_name", None)
-            if photo_name:
-                card["photo_url"] = places.resolve_photo_url(photo_name)
-            card.pop("_types", None)
+        ranked = sorted(pool.values(), key=_score, reverse=True)
+        batch = ranked[:BATCH_SIZE]
+        places.add_photos(batch)
 
         return success({
-            "cards": batch,
-            "has_more": len(pool) > BATCH_SIZE or searched < len(cuisine_ids),
+            "cards": [places.public_card(c) for c in batch],
+            "has_more": len(ranked) > BATCH_SIZE or bool(remaining) or failed,
         })
 
+    except places.PlacesUnavailable as e:
+        print(f"Error building deck: {e}")
+        return unavailable()
     except Exception as e:
         print(f"Error building deck: {e}")
         return server_error("Failed to load restaurants")
 
 
-def _search(cuisine_ids: list[str], origin: dict, radius_m: int) -> list[dict]:
-    """One cached nearby search per cuisine, merged and deduped by place_id."""
-    seen: dict[str, dict] = {}
-    for cuisine_id in cuisine_ids:
-        for place in places.nearby_search(
-            origin["lat"], origin["lng"], radius_m, cuisine_id
-        ):
-            card = places.extract_card(place, origin["lat"], origin["lng"])
-            if card and card["place_id"] not in seen:
-                seen[card["place_id"]] = card
-    return list(seen.values())
+def _seen_key(origin: dict, radius_m: int, price_levels: set, disliked: set) -> str:
+    """Identifies the settings that decide which places a search can return."""
+    settings = [origin["lat"], origin["lng"], radius_m,
+                sorted(price_levels), sorted(disliked)]
+    return "SEEN#" + hashlib.sha256(json.dumps(settings).encode()).hexdigest()[:16]
+
+
+def _load_seen(code: str, seen_key: str) -> dict[str, list[str]]:
+    item = get_item(f"ROOM#{code}", seen_key)
+    # DynamoDB can take days to remove expired items
+    if not item or int(item["ttl"]) < time.time():
+        return {}
+    return item["place_ids"]
+
+
+def _save_seen(code: str, seen_key: str, seen: dict[str, list[str]]) -> None:
+    put_item({
+        "PK": f"ROOM#{code}",
+        "SK": seen_key,
+        "place_ids": seen,
+        "ttl": int(time.time()) + SEEN_TTL,
+    })
+
+
+def _within_radius(card: dict, origin: dict, radius_m: int) -> bool:
+    """Google should already respect the radius; this makes it a guarantee."""
+    if card["lat"] is None or card["lng"] is None:
+        return True
+    miles = places.haversine_miles(origin["lat"], origin["lng"], card["lat"], card["lng"])
+    return miles * METERS_PER_MILE <= radius_m * 1.01  # rounding differences
 
 
 def _within_budget(card: dict, price_levels: set) -> bool:

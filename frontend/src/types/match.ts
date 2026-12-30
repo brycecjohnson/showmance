@@ -1,14 +1,11 @@
-export interface Match {
+import type { RestaurantCard } from './card';
+
+/** The part of a match that the server knows without asking Google. */
+export interface MatchSummary {
   place_id: string;
-  name: string;
-  photo_url: string | null;
   matched_at: string;
   visited: boolean;
   visited_at: string | null;
-  rating: number;
-  price_level: number | null;
-  cuisines: string[];
-  address: string;
-  distance_mi: number | null;
-  maps_url?: string;
 }
+
+export interface Match extends RestaurantCard, MatchSummary {}

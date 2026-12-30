@@ -1,44 +1,65 @@
-"""Helpers for shaping MATCH items into API responses."""
+"""Helpers for shaping MATCH items into API responses.
+
+A stored match is a place ID plus our own dates. Everything a person sees about
+the restaurant is looked up when they ask, because Google does not allow storing it.
+"""
 
 from typing import Optional
 
-from shared.places import haversine_miles
+from shared import places
 
 
-def _to_float(value) -> Optional[float]:
-    try:
-        return float(value) if value is not None else None
-    except (TypeError, ValueError):
-        return None
+def describe_matches(items: list[dict], origin: Optional[dict]) -> list[dict]:
+    """Add current restaurant details to stored matches.
 
-
-def match_to_response(item: dict, origin: Optional[dict]) -> dict:
-    """Convert a stored MATCH item to the frontend Match shape.
-
-    Distance is derived from the room's *current* location so it stays
-    correct when the room moves.
+    Raises PlacesUnavailable if none could be looked up. If only some fail, those
+    keep their place in the list with a link to Google Maps.
     """
-    lat = _to_float(item.get("lat"))
-    lng = _to_float(item.get("lng"))
-    distance_mi = None
-    if origin and lat is not None and lng is not None:
-        distance_mi = round(
-            haversine_miles(origin["lat"], origin["lng"], lat, lng), 1
-        )
+    if not items:
+        return []
 
-    price_level = item.get("price_level")
+    details = places.get_details([item["place_id"] for item in items])
+    if not any(details.values()):
+        raise places.PlacesUnavailable("No match details could be loaded")
 
+    cards = {}
+    for place_id, place in details.items():
+        card = places.extract_card(place, origin) if place else None
+        if card:
+            cards[place_id] = card
+
+    # Visited places are history, so they don't use up the photo allowance
+    places.add_photos([
+        cards[item["place_id"]] for item in items
+        if item["place_id"] in cards and not item.get("visited")
+    ])
+    return [_to_response(item, cards.get(item["place_id"])) for item in items]
+
+
+def match_summary(item: dict) -> dict:
+    """The part of a match that needs no lookup."""
     return {
         "place_id": item["place_id"],
-        "name": item.get("name", ""),
-        "photo_url": item.get("photo_url"),
         "matched_at": item.get("matched_at", ""),
         "visited": bool(item.get("visited", False)),
         "visited_at": item.get("visited_at"),
-        "rating": _to_float(item.get("rating")) or 0,
-        "price_level": int(price_level) if price_level is not None else None,
-        "cuisines": list(item.get("cuisines", [])),
-        "address": item.get("address", ""),
-        "distance_mi": distance_mi,
-        "maps_url": item.get("maps_url"),
     }
+
+
+def _to_response(item: dict, card: Optional[dict]) -> dict:
+    if card is None:
+        card = {
+            "name": "Details unavailable",
+            "photo_url": None,
+            "photo_credits": [],
+            "provider_credits": [],
+            "rating": 0,
+            "rating_count": 0,
+            "price_level": None,
+            "cuisines": [],
+            "address": "",
+            "distance_mi": None,
+            "maps_url": "https://www.google.com/maps/search/?api=1&query=restaurant"
+                        f"&query_place_id={item['place_id']}",
+        }
+    return {**places.public_card(card), **match_summary(item)}

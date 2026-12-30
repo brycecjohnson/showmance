@@ -109,34 +109,6 @@ def test_set_location_with_address_geocodes(room, monkeypatch):
     assert data["location"]["lat"] == 30.24
 
 
-def test_geocode_results_are_cached(room, monkeypatch):
-    code, member_a, _b = room
-    set_location = load_handler("set_location")
-
-    calls = {"n": 0}
-
-    def fake_http(url, **kwargs):
-        calls["n"] += 1
-        return {
-            "status": "OK",
-            "results": [{
-                "geometry": {"location": {"lat": 1.0, "lng": 2.0}},
-                "formatted_address": "Somewhere",
-            }],
-        }
-
-    monkeypatch.setattr(places, "_http_json", fake_http)
-
-    event = make_event(
-        body={"address": "somewhere", "radius_m": 8047},
-        path_params={"code": code},
-        member_id=member_a,
-    )
-    set_location(event, None)
-    set_location(event, None)
-    assert calls["n"] == 1  # second call served from cache
-
-
 def test_geocode_failure_returns_422(room, monkeypatch):
     code, member_a, _b = room
     set_location = load_handler("set_location")
@@ -151,6 +123,16 @@ def test_geocode_failure_returns_422(room, monkeypatch):
         None,
     )
     assert resp["statusCode"] == 422
+
+
+def test_address_lookup_outage_is_not_a_bad_address(room, monkeypatch):
+    code, member_a, _b = room
+    event = make_event(body={"address": "austin", "radius_m": 8047},
+                       path_params={"code": code}, member_id=member_a)
+    # No reply at all, and a reply that rejects the key
+    for reply in (None, {"status": "REQUEST_DENIED"}):
+        monkeypatch.setattr(places, "_http_json", lambda url, **k: reply)
+        assert load_handler("set_location")(event, None)["statusCode"] == 503
 
 
 def test_set_location_validation(room):

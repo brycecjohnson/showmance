@@ -11,7 +11,7 @@ from shared.places import parse_stored_location
 def handler(event, context):
     code = get_path_param(event, "code")
     if not code or not is_valid_room_code(code):
-        return error("Invalid room code. Expected format: EATS-XXXX")
+        return error("Invalid room code. Expected format: EATS-XXXXXX")
 
     member_id = get_partner_id(event)
     if not member_id:

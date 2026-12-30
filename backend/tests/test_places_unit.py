@@ -1,19 +1,6 @@
-"""Unit tests for the places module helpers (no table needed except caching)."""
+"""Unit tests for the places module helpers (no table needed)."""
 
 import shared.places as places
-
-
-def test_geohash_known_values():
-    # Canonical vector from the geohash spec (Wikipedia)
-    assert places.geohash_encode(57.64911, 10.40744, 11) == "u4pruydqqvj"
-    # Downtown Austin
-    assert places.geohash_encode(30.2672, -97.7431, 5) == "9v6kp"
-
-
-def test_geohash_jitter_same_bucket():
-    a = places.geohash_encode(30.2672, -97.7431, 5)
-    b = places.geohash_encode(30.2680, -97.7440, 5)  # ~100m away
-    assert a == b
 
 
 def test_haversine_zero_and_symmetry():
@@ -36,7 +23,7 @@ def test_extract_card_maps_fields():
         "currentOpeningHours": {"openNow": False},
         "photos": [{"name": "places/p1/photos/a"}],
     }
-    card = places.extract_card(place, 30.2672, -97.7431)
+    card = places.extract_card(place, {"lat": 30.2672, "lng": -97.7431})
     assert card["place_id"] == "p1"
     assert card["name"] == "Kaiyo"
     assert card["cuisines"] == ["Sushi", "Japanese"]
@@ -47,7 +34,7 @@ def test_extract_card_maps_fields():
 
 
 def test_extract_card_handles_sparse_place():
-    card = places.extract_card({"id": "p2", "displayName": {"text": "Mystery Diner"}}, 30, -97)
+    card = places.extract_card({"id": "p2", "displayName": {"text": "Mystery Diner"}}, {"lat": 30, "lng": -97})
     assert card["rating"] == 0
     assert card["price_level"] is None
     assert card["distance_mi"] is None
@@ -56,8 +43,8 @@ def test_extract_card_handles_sparse_place():
 
 
 def test_extract_card_rejects_incomplete():
-    assert places.extract_card({"id": "x"}, 30, -97) is None
-    assert places.extract_card({"displayName": {"text": "No Id"}}, 30, -97) is None
+    assert places.extract_card({"id": "x"}, {"lat": 30, "lng": -97}) is None
+    assert places.extract_card({"displayName": {"text": "No Id"}}, {"lat": 30, "lng": -97}) is None
 
 
 def test_all_frontend_cuisines_have_type_mappings():

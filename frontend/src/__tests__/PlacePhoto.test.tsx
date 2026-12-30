@@ -1,23 +1,23 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { PosterImage } from '../components/ui/PosterImage';
+import { PlacePhoto } from '../components/ui/PlacePhoto';
 
-describe('PosterImage', () => {
+describe('PlacePhoto', () => {
   it('shows fallback SVG when the image fails to load', () => {
-    render(<PosterImage src="/bad.jpg" alt="Broken poster" />);
+    render(<PlacePhoto src="/bad.jpg" alt="Broken photo" />);
 
     const img = screen.getByRole('img');
     fireEvent.error(img);
 
     // After error, the fallback SVG should render (no img element anymore)
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    // The fallback container has the poster-image--fallback class
-    const fallback = document.querySelector('.poster-image--fallback');
+    // The fallback container has the place-photo--fallback class
+    const fallback = document.querySelector('.place-photo--fallback');
     expect(fallback).toBeInTheDocument();
   });
 
   it('resets loaded/errored state when src changes', () => {
     const { rerender } = render(
-      <PosterImage src="/poster-a.jpg" alt="Poster A" />,
+      <PlacePhoto src="/photo-a.jpg" alt="Photo A" />,
     );
 
     // Trigger error on first src
@@ -26,10 +26,10 @@ describe('PosterImage', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
 
     // Change src — should reset to loading state (img visible again)
-    rerender(<PosterImage src="/poster-b.jpg" alt="Poster B" />);
+    rerender(<PlacePhoto src="/photo-b.jpg" alt="Photo B" />);
 
     const newImg = screen.getByRole('img');
     expect(newImg).toBeInTheDocument();
-    expect(newImg).toHaveAttribute('src', '/poster-b.jpg');
+    expect(newImg).toHaveAttribute('src', '/photo-b.jpg');
   });
 });

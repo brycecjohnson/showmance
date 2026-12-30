@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useRoomContext } from '../../context/RoomContext';
+import { ROOM_CODE_EXAMPLE } from '../../utils/constants';
 import { parseRejoinLink } from '../../utils/rejoin';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import './JoinRoom.css';
-
-const ROOM_CODE_LENGTH = 'EATS-XXXX'.length;
 
 interface JoinRoomProps {
   onJoined: () => void;
@@ -32,7 +31,7 @@ export function JoinRoom({ onJoined, onBack }: JoinRoomProps) {
       return;
     }
     const clean = value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
-    setCode(clean.slice(0, ROOM_CODE_LENGTH));
+    setCode(clean.slice(0, ROOM_CODE_EXAMPLE.length));
   };
 
   return (
@@ -44,7 +43,7 @@ export function JoinRoom({ onJoined, onBack }: JoinRoomProps) {
         id="room-code"
         className="join-room__input"
         type="text"
-        placeholder="EATS-XXXX"
+        placeholder={ROOM_CODE_EXAMPLE}
         value={code}
         onChange={(e) => handleChange(e.target.value)}
         autoCapitalize="characters"
@@ -54,7 +53,7 @@ export function JoinRoom({ onJoined, onBack }: JoinRoomProps) {
       />
       <p className="join-room__hint">Been here before? Paste your rejoin link.</p>
       {error && <p className="join-room__error">{error}</p>}
-      <Button type="submit" disabled={isLoading || code.length < 6} fullWidth size="lg">
+      <Button type="submit" disabled={isLoading || code.length < ROOM_CODE_EXAMPLE.length} fullWidth size="lg">
         {isLoading ? <Spinner size="sm" /> : 'Join Room'}
       </Button>
       <Button type="button" variant="ghost" onClick={onBack} fullWidth>

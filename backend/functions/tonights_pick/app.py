@@ -7,18 +7,18 @@ and returns one at random. Returns 404 if no unvisited matches exist.
 import random
 
 from shared.dynamo import get_item, query_gsi1
-from shared.response import success, error, not_found, server_error
+from shared.response import success, error, not_found, server_error, unavailable
 from shared.validation import (
     get_path_param, get_partner_id, is_valid_room_code, is_member,
 )
-from shared.places import parse_stored_location
-from shared.matches import match_to_response
+from shared.places import PlacesUnavailable, parse_stored_location
+from shared.matches import describe_matches
 
 
 def handler(event, context):
     code = get_path_param(event, "code")
     if not code or not is_valid_room_code(code):
-        return error("Invalid room code. Expected format: EATS-XXXX")
+        return error("Invalid room code. Expected format: EATS-XXXXXX")
 
     member_id = get_partner_id(event)
     if not member_id:
@@ -45,8 +45,11 @@ def handler(event, context):
         pick = random.choice(unvisited)
         origin = parse_stored_location(room.get("location"))
 
-        return success({"match": match_to_response(pick, origin)})
+        return success({"match": describe_matches([pick], origin)[0]})
 
+    except PlacesUnavailable as e:
+        print(f"Error picking tonight's spot: {e}")
+        return unavailable()
     except Exception as e:
         print(f"Error picking tonight's spot: {e}")
         return server_error("Failed to pick a spot")

@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { motion, AnimatePresence, type PanInfo } from 'framer-motion';
 import { priceLabel } from '../../utils/constants';
+import { Attribution } from '../ui/Attribution';
 import type { RestaurantCard } from '../../types/card';
 import './CardDetail.css';
 
@@ -75,13 +76,13 @@ export function CardDetail({
               <div className="card-detail__hero">
                 {card.photo_url ? (
                   <img
-                    className="card-detail__poster"
+                    className="card-detail__photo"
                     src={card.photo_url}
                     alt={card.name}
                     draggable={false}
                   />
                 ) : (
-                  <div className="card-detail__poster card-detail__poster--empty">
+                  <div className="card-detail__photo card-detail__photo--empty">
                     No Photo
                   </div>
                 )}
@@ -117,14 +118,14 @@ export function CardDetail({
                   )}
                 </div>
 
-                <div className="card-detail__genres">
+                <div className="card-detail__cuisines">
                   {card.cuisines.map((cuisine) => (
-                    <span key={cuisine} className="card-detail__genre-tag">{cuisine}</span>
+                    <span key={cuisine} className="card-detail__cuisine-tag">{cuisine}</span>
                   ))}
                 </div>
 
                 {card.description && (
-                  <p className="card-detail__overview">{card.description}</p>
+                  <p className="card-detail__description">{card.description}</p>
                 )}
 
                 <div className="card-detail__address">
@@ -174,7 +175,7 @@ export function CardDetail({
                 )}
 
                 <a
-                  className="card-detail__trailer"
+                  className="card-detail__directions"
                   href={mapsHref}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -184,6 +185,8 @@ export function CardDetail({
                   </svg>
                   Directions
                 </a>
+
+                <Attribution card={card} />
               </div>
 
               {isSwipeMode && (
@@ -216,7 +219,7 @@ export function CardDetail({
               {isMatchMode && (
                 <div className="card-detail__actions">
                   <button
-                    className={`card-detail__action-btn card-detail__action-btn--watched ${isVisited ? 'card-detail__action-btn--done' : ''}`}
+                    className={`card-detail__action-btn card-detail__action-btn--visited ${isVisited ? 'card-detail__action-btn--done' : ''}`}
                     onClick={isVisited ? undefined : onMarkVisited}
                     type="button"
                     aria-label={isVisited ? 'Already visited' : 'Mark as visited'}

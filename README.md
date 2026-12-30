@@ -6,40 +6,62 @@ A couples restaurant-matching PWA. Swipe on cuisines, then on real nearby
 restaurants — when you both swipe right, it's a match. No more "I don't know,
 where do YOU want to eat?"
 
-See `DESIGN.md` for the full product spec and implementation plan.
+- [`DESIGN.md`](DESIGN.md): the product and how it is built
+- [`docs/specs/`](docs/specs): one spec per piece of work, written before the code
+- [`docs/decisions.md`](docs/decisions.md): what was decided, why, and what it cost
+- [`docs/build-log.md`](docs/build-log.md): how the app was built with AI, step by step
+- [`REVIEW.md`](REVIEW.md): the to-do list
 
 ## Local development
 
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev          # http://localhost:5173
+npm test
 ```
 
-With no `VITE_API_URL` set, the app runs entirely on a built-in mock API
-(fixture restaurants, simulated matches) — no backend or API keys needed.
+With no `VITE_API_URL` set, the app runs on built-in demo restaurants, so it needs
+no backend or API keys. `npm run build:demo` builds that version. A plain
+`npm run build` stops if `VITE_API_URL` is missing, so that a broken deploy can't
+ship the demo by accident.
 
-## Deploying (from anywhere, including mobile)
+Backend tests, which never contact AWS or Google:
 
-Deploys run via the **Deploy Forkd** GitHub Action
-(`.github/workflows/deploy.yml`) — trigger it from the Actions tab on
-github.com or the GitHub mobile app: **Actions → Deploy Forkd → Run
-workflow**, pick `both`/`backend`/`frontend`. No laptop or CLI needed.
+```bash
+cd backend
+python3 -m venv .venv && .venv/bin/pip install pytest moto boto3
+.venv/bin/python -m pytest tests
+```
 
-One-time setup before the first run (all doable from a phone browser):
+## Deploying
 
-1. **Google**: create a GCP project, enable **Places API (New)** and
-   **Geocoding API**, create an API key, and set a $5 budget alert.
-   Store it in AWS SSM Parameter Store as `/forkd/google-api-key`
-   (String, SecureString not required — Lambda reads it via
-   `resolve:ssm:`).
-2. **AWS**: create an IAM user with programmatic access and permissions for
-   CloudFormation, Lambda, API Gateway, DynamoDB, S3, CloudFront, and SSM
-   read. Add its keys as GitHub repo secrets: `AWS_ACCESS_KEY_ID`,
-   `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`.
-3. Run the workflow. It tests, builds, and deploys the SAM backend, then
-   builds the frontend against the live API URL and syncs it to
-   S3/CloudFront. The job output prints the public PWA URL.
+The app has not been deployed yet. Set these up once, then run the workflow.
 
-> This repo was pivoted from Showmance, a movie/TV matching app. Git history
-> has the old product.
+1. **Google key.** Create a Google Cloud project, enable **Places API (New)** and
+   **Geocoding API**, and create an API key restricted to those two.
+2. **Google daily quotas.** On the Quotas page of each API, set a limit per day.
+   Google suggests the monthly free allowance divided by 31: 32 a day for nearby
+   search, place details and photos, and 322 for geocoding. The backend also stops
+   itself just under the monthly allowance (`MONTHLY_LIMITS` in
+   `backend/layers/shared/shared/places.py`). A $5 budget alert is a useful third
+   check, but it only sends an email.
+3. **Store the key** in AWS Systems Manager Parameter Store as
+   `/forkd/google-api-key`, type **String** (the template can't read SecureString).
+   After changing it, deploy the backend again.
+4. **AWS access.** Create an IAM user with the policy in
+   [`docs/deploy-policy.json`](docs/deploy-policy.json). It covers only Forkd's own
+   resources, except CloudFront, and it can create IAM roles whose names start with
+   `forkd-`, so guard its keys like an admin's. The policy hasn't been tried in a
+   real deploy yet.
+5. **GitHub secrets.** Add `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
+   `AWS_REGION` to the repository.
+6. **Run it:** Actions, **Deploy Forkd**, **Run workflow**, `both`. This works from
+   the GitHub mobile app. It tests, builds and deploys the backend and then the
+   frontend, and prints the public address.
+
+## History
+
+Forkd began in March 2026 as Showmance, which matched couples on movies and shows.
+It became a restaurant app in July. The first part of the Git history is the old
+product.

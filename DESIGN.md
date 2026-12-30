@@ -1,4 +1,4 @@
-# Forkd 🍴❤️ (working title)
+# Forkd 🍴❤️
 
 **Tagline:** *Swipe together. Eat together.*
 
@@ -6,11 +6,11 @@ A couples restaurant-matching PWA. You and your partner swipe right or left on
 cuisines, then on actual nearby restaurants — and when you both swipe right,
 it's a match. No more "I don't know, where do YOU want to eat?"
 
-> **Naming note:** "Forkd" is a placeholder. Other candidates: Chewsy, Plately,
-> Table4Two, BiteMatch. Nothing in the design depends on the name; it touches
-> the manifest, icons, room-code prefix, and copy only.
+> Written 2026-07-03 as the plan for the move from Showmance, a movie and TV app,
+> to restaurants. Part III is kept as it was planned. Sections that later changed
+> have been updated; `docs/decisions.md` says why.
 
-This is a **full pivot of the Showmance repo**. The movie/TV product is retired
+The movie/TV product is retired
 (git history preserves it); the room system, swipe engine, match pipeline, PWA
 shell, and AWS serverless backend are all reused for the restaurant domain.
 
@@ -67,7 +67,7 @@ Store.
 ### Core Features (MVP)
 
 1. **Room system** (reused as-is) — create a room, get a code like
-   `EATS-7X3K`, partner joins with the code. No accounts; partner identity is
+   `EATS-7X3K9B`, partner joins with the code. No accounts; partner identity is
    a UUID in localStorage. Solo mode supported (every right-swipe is a match —
    works as a personal shortlist).
 2. **Swipe deck** — framer-motion card stack (reused as-is), prefetching,
@@ -128,33 +128,22 @@ no ratings/photos/prices for most places.)
 |----------|-----|-------|
 | `places:searchNearby` | Build the deck | `includedTypes` mapped from liked cuisines (Places has per-cuisine types: `italian_restaurant`, `thai_restaurant`, …), `maxResultCount: 20`, location + radius |
 | Place Details | Card detail view (hours, phone, website) | Lazy — only when a card is expanded |
-| Place Photos | Hero image per card | Resolve `photoUri` once, cache it |
+| Place Photos | Hero image per card | Fetched with each deck, never stored |
 | Geocoding API | Manual address → lat/lng | One call per address entry |
 
-**Field masks are the cost lever.** Every request declares exactly which
-fields it wants; the requested fields determine the billing SKU tier
-(Essentials/Pro/Enterprise — each with its own free monthly cap: 10K/5K/1K as
-of the March 2025 pricing model). Deck requests use the leanest mask that
-covers the card (id, displayName, types, location, rating, userRatingCount,
-priceLevel, photos); detail-view fields are fetched only on demand. Exact
-field→SKU mapping gets verified against current docs in Stage 3.
+**Field masks decide the price.** Rating, price level and opening hours put search
+and details in Google's Enterprise group: 1,000 free calls a month each, and 1,000
+for photos (checked 2026-12-30).
 
-**Caching (reuses the 3-tier TMDB pattern in `shared/tmdb.py`):**
-- Nearby results cached in DynamoDB under `CACHE#nearby#{geohash5}#{cuisine}#{price}#{radius}`
-  with ~24h TTL — a couple swiping in the same neighborhood all week hits
-  Google once per cuisine per day
-- Location is bucketed to a ~5-char geohash (~2.4 km cells) so tiny GPS jitter
-  doesn't bust the cache
-- Place Details and photo URIs cached per `CACHE#place#{place_id}` with TTL
-- **ToS guardrails:** `place_id` may be stored indefinitely; other place data
-  caches max out at 30 days. Match records therefore store `place_id`
-  permanently plus a display **snapshot** (`name`, `photo_uri`, `rating`, …)
-  with a `snapshot_at`; snapshots older than 30 days are lazily refreshed
-  from the (cached) Details call when the match list loads.
+**Nothing but `place_id` is stored.** Google's terms allow keeping place IDs, and no
+names, ratings or photos. Decks and match lists are fetched live. For 24 hours a room
+remembers the place IDs each cuisine search returned, so a cuisine someone has
+finished isn't searched again. The original plan, a cache of results by map square
+plus a 30-day copy on each match, was removed. See `docs/specs/first-deploy.md`.
 
-**Cost model:** a couple doing a few deck-loads a week ≈ low hundreds of
-Google calls/month after caching — inside the free caps. Setup includes a GCP
-budget alert at $5 as a tripwire. AWS side is unchanged (<$1/mo).
+**Cost model:** a deck of 20 is up to 6 searches and 20 photos, so photos run out
+first, at about 47 decks a month across all users. The backend counts calls and stops
+just under each free allowance. AWS is under $1/mo.
 
 ### DynamoDB Schema (single table, updated)
 
@@ -167,10 +156,11 @@ change:
 |--------|----|----|-------|
 | Room | `ROOM#{code}` | `METADATA` | + `location {lat, lng, label}`, `radius_m`, `price_levels`, `members` (see below) |
 | Preferences | `ROOM#{code}` | `PREFS#{member_id}` | `cuisines_liked`, `cuisines_disliked` (replaces genres/eras/seeds) |
-| Swipe | `ROOM#{code}` | `SWIPE#restaurant#{place_id}#{member_id}` | direction, denormalized name |
+| Swipe | `ROOM#{code}` | `SWIPE#restaurant#{place_id}#{member_id}` | direction |
 | Swiped Set | `ROOM#{code}` | `SWIPED#restaurant#{member_id}` | String Set of place_ids (atomic ADD, exclusion on deck build) |
-| Match | `ROOM#{code}` | `MATCH#restaurant#{place_id}` | snapshot fields + `snapshot_at`, `visited`, `visited_at` |
-| Cache | `CACHE#{cache_key}` | `DATA` | TTL auto-delete, same as today |
+| Match | `ROOM#{code}` | `MATCH#restaurant#{place_id}` | `matched_at`, `visited`, `visited_at` |
+| Seen places | `ROOM#{code}` | `SEEN#{settings hash}` | place IDs per cuisine, 24h TTL |
+| Google calls | `USAGE#GOOGLE` | `YYYY-MM` | one counter per kind of call |
 
 GSI1 unchanged in shape: `GSI1PK=ROOM#{code}#MATCHES#restaurant`,
 `GSI1SK=matched_at`.
@@ -197,9 +187,9 @@ the URL fragment so that it never reaches server logs. Leaving the room ends it.
 | GET | `/rooms/{code}` | reused; `onboarding_complete` is per member |
 | PUT | `/rooms/{code}/location` | **new** — set lat/lng or address (server geocodes), radius |
 | POST | `/rooms/{code}/preferences` | payload becomes cuisines + price levels |
-| GET | `/cards/{code}` | **rewritten** — nearby search by room location × liked cuisines × price, cached, exclusion-filtered, ranked. Searches 6 cuisines at a time and moves on when those run out; `?exclude=` lists places the phone already holds |
+| GET | `/cards/{code}` | **rewritten** — nearby search by room location × liked cuisines × price, live, exclusion-filtered, ranked. Searches 6 cuisines at a time and moves on when those run out; `?exclude=` lists places the phone already holds |
 | POST | `/swipe` | key/field swap (`place_id`), generalized match check |
-| GET | `/matches/{code}` | reused + snapshot refresh |
+| GET | `/matches/{code}` | looks up details live; `?summary=1` skips that for the badge |
 | PATCH | `/matches/{code}/{place_id}` | `visited` instead of `watched` |
 | GET | `/tonight/{code}` | reused |
 
@@ -218,15 +208,14 @@ SW update), `shared/dynamo.py`, `shared/response.py`, room Lambdas
 (key + field swap), `shared/validation.py` (cuisine vocab replaces
 genres/eras), mock API layer (restaurant fixtures replace `MOCK_CARDS`).
 
-**Replaced:** `shared/tmdb.py` → `shared/places.py` (keeping its 3-tier cache
-structure), `get_cards` pipeline (location-aware nearby search),
+**Replaced:** `shared/tmdb.py` → `shared/places.py` (first with the same
+3-tier cache, since removed), `get_cards` pipeline (location-aware nearby search),
 onboarding content (cuisine swipe replaces genre/era/seed; `SeedSwipe` and
 `EraSelect` are deleted), `CardDetail` content, `ModeContext`/`ModeToggle`
 (deleted — single domain).
 
 **Net-new:** location capture UI + `PUT /location` Lambda + geocoding,
-geohash cache keys, distance calc (client-side haversine), Maps deep links,
-snapshot-refresh logic.
+distance calc (haversine), Maps deep links.
 
 ### Path to the App Store
 
@@ -247,7 +236,7 @@ snapshot-refresh logic.
 | Item | Cost |
 |------|------|
 | AWS (Lambda, DynamoDB, API GW, S3/CloudFront) | < $1/mo (unchanged) |
-| Google Places + Geocoding | $0 within per-SKU free caps at couple-scale; $5 budget alert as tripwire |
+| Google Places + Geocoding | $0: calls stop in code before the free allowance ends |
 | Apple Developer (only when App Store stage starts) | $99/yr |
 | TMDB | gone |
 
@@ -331,7 +320,7 @@ long before any Google or AWS work.
 
 ## Open Questions
 
-1. **Name** — Forkd is a placeholder; decide before the Stage 1 rebrand pass.
+1. **Name** — decided 2026-07-03: Forkd.
 2. **Deck exhaustion** — small towns can run out of restaurants fast. MVP
    answer: "You've seen everything nearby — widen your radius?" prompt.
    Acceptable?

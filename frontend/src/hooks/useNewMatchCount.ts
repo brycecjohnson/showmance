@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getMatches } from '../api/matches';
+import { getMatchSummary } from '../api/matches';
 import { useRoomContext } from '../context/RoomContext';
 import { getLastSeenMatches } from '../utils/storage';
 
@@ -12,7 +12,7 @@ export function useNewMatchCount() {
     if (!roomCode) return;
     let cancelled = false;
 
-    getMatches(roomCode)
+    getMatchSummary(roomCode)
       .then((data) => {
         if (cancelled) return;
         const lastSeen = getLastSeenMatches();

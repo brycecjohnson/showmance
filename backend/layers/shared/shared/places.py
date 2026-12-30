@@ -1,45 +1,45 @@
-"""Google Places API (New) client with 3-tier caching.
+"""Google Places API (New) client.
 
-Caching mirrors the pattern the repo used for TMDB:
-  1. In-memory dict (single Lambda invocation)
-  2. DynamoDB CACHE# items with TTL auto-delete
-  3. Google API
+What Google allows us to keep (see docs/specs/first-deploy.md): place IDs, and
+nothing else that this module returns. Names, ratings, prices and photos are
+fetched when a screen needs them and must never be written to the database.
+There is deliberately no cache here.
 
 Cost control:
-  - Every request declares a lean field mask (fields determine the billing SKU)
-  - Nearby searches are bucketed by geohash cell + cuisine + radius, so a room
-    swiping in the same neighborhood hits Google once per cuisine per TTL window
-  - Photo URIs and geocodes are cached individually
-
-ToS note: place data caches are capped at 30 days; place_id may be stored
-indefinitely (match records rely on this).
+  - Every request declares a field mask (fields determine the billing SKU)
+  - Calls are counted per month and refused just under the free allowance
 """
 
 import json
 import math
 import os
-import time
-from typing import Any, Optional
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from typing import Callable, Optional
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-from shared.dynamo import get_item, put_item
+from shared.dynamo import add_within_limit
 
 PLACES_BASE_URL = "https://places.googleapis.com/v1"
 GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json"
 
-# Cache TTLs in seconds (all well under the 30-day ToS cap)
-CACHE_TTL_NEARBY = 24 * 3600        # 1 day
-CACHE_TTL_DETAILS = 7 * 24 * 3600   # 7 days
-CACHE_TTL_PHOTO = 7 * 24 * 3600     # 7 days
-CACHE_TTL_GEOCODE = 30 * 24 * 3600  # 30 days (coordinates for an address)
+# Calls allowed per calendar month, just under Google's free allowance for each
+# price group (1,000 / 1,000 / 1,000 / 10,000 as of 2026-12-30).
+MONTHLY_LIMITS = {
+    "search": 950,
+    "details": 950,
+    "photo": 950,
+    "geocode": 9500,
+}
+
+MAX_PARALLEL_CALLS = 10
 
 PHOTO_MAX_WIDTH_PX = 640
 
-# Lean field mask for deck building. Requested fields determine the billed SKU
-# tier — verify the exact field->SKU mapping against current Google docs
-# before adding fields here.
+# Requested fields determine the price. Rating, price level and opening hours put
+# both of these in the Enterprise group; the other fields then cost nothing extra.
 NEARBY_FIELD_MASK = ",".join([
     "places.id",
     "places.displayName",
@@ -51,6 +51,8 @@ NEARBY_FIELD_MASK = ",".join([
     "places.photos",
     "places.shortFormattedAddress",
     "places.currentOpeningHours.openNow",
+    "places.googleMapsUri",
+    "places.attributions",
 ])
 
 DETAILS_FIELD_MASK = ",".join([
@@ -64,11 +66,12 @@ DETAILS_FIELD_MASK = ",".join([
     "photos",
     "shortFormattedAddress",
     "googleMapsUri",
+    "attributions",
 ])
 
 # Cuisine ids (must match frontend CUISINES) -> Places API (New) place types.
-# NOTE: verify type names against Table A in the current Places docs when the
-# API key is available; unrecognized types make searchNearby return 400.
+# All checked against Table A of Google's place types on 2026-12-30. An
+# unrecognized type makes searchNearby return 400.
 CUISINE_PLACE_TYPES: dict[str, list[str]] = {
     "italian": ["italian_restaurant"],
     "mexican": ["mexican_restaurant"],
@@ -135,8 +138,9 @@ PRICE_LEVEL_VALUES = {
     "PRICE_LEVEL_VERY_EXPENSIVE": 4,
 }
 
-# In-memory cache for the duration of a single Lambda invocation
-_mem_cache: dict[str, Any] = {}
+
+class PlacesUnavailable(Exception):
+    """Google could not answer, or this month's allowance is used up."""
 
 
 def _get_api_key() -> str:
@@ -144,43 +148,6 @@ def _get_api_key() -> str:
 
 
 # --- Geometry helpers -------------------------------------------------------
-
-_GEOHASH_BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz"
-
-
-def geohash_encode(lat: float, lng: float, precision: int = 5) -> str:
-    """Standard geohash. Precision 5 ~= 4.9km x 4.9km cell — coarse enough
-    that small GPS jitter maps to the same cache bucket."""
-    lat_range = [-90.0, 90.0]
-    lng_range = [-180.0, 180.0]
-    result = []
-    bit = 0
-    ch = 0
-    even = True
-    while len(result) < precision:
-        if even:
-            mid = (lng_range[0] + lng_range[1]) / 2
-            if lng >= mid:
-                ch |= 1 << (4 - bit)
-                lng_range[0] = mid
-            else:
-                lng_range[1] = mid
-        else:
-            mid = (lat_range[0] + lat_range[1]) / 2
-            if lat >= mid:
-                ch |= 1 << (4 - bit)
-                lat_range[0] = mid
-            else:
-                lat_range[1] = mid
-        even = not even
-        if bit < 4:
-            bit += 1
-        else:
-            result.append(_GEOHASH_BASE32[ch])
-            bit = 0
-            ch = 0
-    return "".join(result)
-
 
 def haversine_miles(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     """Great-circle distance in miles."""
@@ -192,7 +159,7 @@ def haversine_miles(lat1: float, lng1: float, lat2: float, lng2: float) -> float
     return 2 * r * math.asin(math.sqrt(h))
 
 
-# --- HTTP + cache plumbing --------------------------------------------------
+# --- HTTP and spending limit --------------------------------------------------
 
 def _http_json(url: str, method: str = "GET", body: Optional[dict] = None,
                headers: Optional[dict] = None) -> Optional[dict]:
@@ -210,56 +177,46 @@ def _http_json(url: str, method: str = "GET", body: Optional[dict] = None,
         return None
 
 
-def _cached(cache_key: str, ttl: int, fetch):
-    """3-tier cache wrapper: memory -> DynamoDB -> fetch()."""
-    if cache_key in _mem_cache:
-        return _mem_cache[cache_key]
+def _reserve(kind: str, calls: int) -> None:
+    """Count calls before making them; raise if they would pass the limit."""
+    if not _get_api_key():
+        raise PlacesUnavailable("No Google API key is configured")
+    # Google bills by calendar month in Pacific time. A fixed offset is at most
+    # an hour out in summer, which the gap below the free allowance absorbs.
+    month = (datetime.now(timezone.utc) - timedelta(hours=8)).strftime("%Y-%m")
+    if not add_within_limit("USAGE#GOOGLE", month, kind, calls, MONTHLY_LIMITS[kind]):
+        raise PlacesUnavailable(f"Monthly limit reached for Google {kind} calls")
 
-    item = get_item(f"CACHE#{cache_key}", "DATA")
-    if item and item.get("data"):
-        try:
-            data = json.loads(item["data"])
-            _mem_cache[cache_key] = data
-            return data
-        except (json.JSONDecodeError, TypeError):
-            pass
 
-    data = fetch()
-    if data is not None:
-        _mem_cache[cache_key] = data
-        put_item({
-            "PK": f"CACHE#{cache_key}",
-            "SK": "DATA",
-            "data": json.dumps(data),
-            "ttl": int(time.time()) + ttl,
-        })
-    return data
+def _in_parallel(fetch: Callable, keys: list) -> dict:
+    """{key: fetch(key)}, running several requests at once."""
+    if not keys:
+        return {}
+    with ThreadPoolExecutor(max_workers=MAX_PARALLEL_CALLS) as pool:
+        return dict(zip(keys, pool.map(fetch, keys)))
+
+
+def _places_headers(field_mask: str) -> dict:
+    return {"X-Goog-Api-Key": _get_api_key(), "X-Goog-FieldMask": field_mask}
 
 
 # --- Public API -------------------------------------------------------------
 
-def nearby_search(lat: float, lng: float, radius_m: int, cuisine_id: str) -> list[dict]:
-    """Cached nearby restaurant search for one cuisine group.
+def search_nearby(lat: float, lng: float, radius_m: int,
+                  cuisine_ids: list[str]) -> dict[str, Optional[list[dict]]]:
+    """Search each cuisine around a point: {cuisine_id: places}.
 
-    Cache key buckets location to a geohash5 cell so nearby requests reuse
-    results; radius participates in the key so widening re-fetches.
+    A cuisine whose search failed maps to None, so that callers can tell an
+    outage from a neighborhood without that food.
     """
-    types = CUISINE_PLACE_TYPES.get(cuisine_id)
-    if not types:
-        return []
+    _reserve("search", len(cuisine_ids))
 
-    cell = geohash_encode(lat, lng, 5)
-    cache_key = f"nearby#{cell}#{cuisine_id}#{radius_m}"
-
-    def fetch():
-        api_key = _get_api_key()
-        if not api_key:
-            return None
+    def fetch(cuisine_id):
         resp = _http_json(
             f"{PLACES_BASE_URL}/places:searchNearby",
             method="POST",
             body={
-                "includedTypes": types,
+                "includedTypes": CUISINE_PLACE_TYPES[cuisine_id],
                 "maxResultCount": 20,
                 "locationRestriction": {
                     "circle": {
@@ -268,83 +225,75 @@ def nearby_search(lat: float, lng: float, radius_m: int, cuisine_id: str) -> lis
                     }
                 },
             },
-            headers={
-                "X-Goog-Api-Key": api_key,
-                "X-Goog-FieldMask": NEARBY_FIELD_MASK,
-            },
+            headers=_places_headers(NEARBY_FIELD_MASK),
         )
-        if resp is None:
-            return None
-        return resp.get("places", [])
+        return None if resp is None else resp.get("places", [])
 
-    return _cached(cache_key, CACHE_TTL_NEARBY, fetch) or []
+    return _in_parallel(fetch, cuisine_ids)
 
 
-def get_place_details(place_id: str) -> Optional[dict]:
-    """Cached place details (used for match snapshot refresh)."""
-    cache_key = f"place#{place_id}"
-
-    def fetch():
-        api_key = _get_api_key()
-        if not api_key:
-            return None
-        return _http_json(
+def get_details(place_ids: list[str]) -> dict[str, Optional[dict]]:
+    """Current details for each place: {place_id: place, or None if it failed}."""
+    if not place_ids:
+        return {}
+    _reserve("details", len(place_ids))
+    return _in_parallel(
+        lambda place_id: _http_json(
             f"{PLACES_BASE_URL}/places/{quote(place_id, safe='')}",
-            headers={
-                "X-Goog-Api-Key": api_key,
-                "X-Goog-FieldMask": DETAILS_FIELD_MASK,
-            },
-        )
-
-    return _cached(cache_key, CACHE_TTL_DETAILS, fetch)
+            headers=_places_headers(DETAILS_FIELD_MASK),
+        ),
+        place_ids,
+    )
 
 
-def resolve_photo_url(photo_name: str) -> Optional[str]:
-    """Resolve a places photo resource name to a servable URI (cached).
+def add_photos(cards: list[dict]) -> None:
+    """Fill in photo_url on cards from extract_card.
 
-    Uses skipHttpRedirect so Google returns JSON instead of a 302.
+    Photos are a nicety: cards stay usable without them, so running out of
+    allowance or a failed request leaves photo_url empty instead of raising.
     """
-    if not photo_name:
-        return None
-    cache_key = f"photo#{photo_name}"
+    names = list({c["_photo_name"] for c in cards if c.get("_photo_name")})
+    if not names:
+        return
+    try:
+        _reserve("photo", len(names))
+    except PlacesUnavailable as e:
+        print(f"Skipping photos: {e}")
+        return
 
-    def fetch():
-        api_key = _get_api_key()
-        if not api_key:
-            return None
+    def fetch(photo_name):
+        # skipHttpRedirect makes Google return JSON instead of a redirect
         resp = _http_json(
             f"{PLACES_BASE_URL}/{photo_name}/media"
-            f"?maxWidthPx={PHOTO_MAX_WIDTH_PX}&skipHttpRedirect=true&key={api_key}"
+            f"?maxWidthPx={PHOTO_MAX_WIDTH_PX}&skipHttpRedirect=true",
+            headers={"X-Goog-Api-Key": _get_api_key()},
         )
-        if resp is None:
-            return None
-        return {"uri": resp.get("photoUri")}
+        return (resp or {}).get("photoUri")
 
-    data = _cached(cache_key, CACHE_TTL_PHOTO, fetch)
-    return data.get("uri") if data else None
+    urls = _in_parallel(fetch, names)
+    for card in cards:
+        card["photo_url"] = urls.get(card.get("_photo_name"))
 
 
 def geocode(address: str) -> Optional[dict]:
-    """Geocode an address string -> {lat, lng, label} (cached)."""
-    normalized = " ".join(address.lower().split())
-    cache_key = f"geocode#{quote(normalized, safe='')[:200]}"
-
-    def fetch():
-        api_key = _get_api_key()
-        if not api_key:
-            return None
-        resp = _http_json(f"{GEOCODE_URL}?{urlencode({'address': address, 'key': api_key})}")
-        if not resp or resp.get("status") != "OK" or not resp.get("results"):
-            return None
-        top = resp["results"][0]
-        loc = top["geometry"]["location"]
-        return {
-            "lat": loc["lat"],
-            "lng": loc["lng"],
-            "label": top.get("formatted_address", address),
-        }
-
-    return _cached(cache_key, CACHE_TTL_GEOCODE, fetch)
+    """Address -> {lat, lng, label}, or None if there is no such address."""
+    _reserve("geocode", 1)
+    resp = _http_json(
+        f"{GEOCODE_URL}?{urlencode({'address': address, 'key': _get_api_key()})}"
+    )
+    # A rejected key also arrives as a normal reply, with an error status
+    status = (resp or {}).get("status")
+    if status == "ZERO_RESULTS":
+        return None
+    if status != "OK" or not resp.get("results"):
+        raise PlacesUnavailable(f"Geocoding failed: {status}")
+    top = resp["results"][0]
+    loc = top["geometry"]["location"]
+    return {
+        "lat": loc["lat"],
+        "lng": loc["lng"],
+        "label": top.get("formatted_address", address),
+    }
 
 
 def parse_stored_location(stored) -> Optional[dict]:
@@ -361,7 +310,18 @@ def parse_stored_location(stored) -> Optional[dict]:
         return None
 
 
-def extract_card(place: dict, origin_lat: float, origin_lng: float) -> Optional[dict]:
+def _credits(entries: Optional[list], name_key: str, url_key: str) -> list[dict]:
+    """Google's attribution lists, as [{name, url}] for display."""
+    credits = []
+    for entry in entries or []:
+        name, url = entry.get(name_key), entry.get(url_key)
+        if name:
+            # Google sends some of these links without the "https:"
+            credits.append({"name": name, "url": f"https:{url}" if (url or "").startswith("//") else url})
+    return credits
+
+
+def extract_card(place: dict, origin: Optional[dict]) -> Optional[dict]:
     """Convert a Places API (New) place into the frontend RestaurantCard shape.
 
     Photo resolution is deferred — the caller decides which cards are worth
@@ -376,8 +336,8 @@ def extract_card(place: dict, origin_lat: float, origin_lng: float) -> Optional[
     lat = location.get("latitude")
     lng = location.get("longitude")
     distance = (
-        round(haversine_miles(origin_lat, origin_lng, lat, lng), 1)
-        if lat is not None and lng is not None
+        round(haversine_miles(origin["lat"], origin["lng"], lat, lng), 1)
+        if origin and lat is not None and lng is not None
         else None
     )
 
@@ -389,12 +349,15 @@ def extract_card(place: dict, origin_lat: float, origin_lng: float) -> Optional[
     if not cuisines:
         cuisines = ["Restaurant"]
 
+    photo = (place.get("photos") or [{}])[0]
     open_now = ((place.get("currentOpeningHours") or {}).get("openNow"))
 
     card = {
         "place_id": place_id,
         "name": name,
-        "photo_url": None,  # filled in by the caller via resolve_photo_url
+        "photo_url": None,  # filled in by add_photos
+        "photo_credits": _credits(photo.get("authorAttributions"), "displayName", "uri"),
+        "provider_credits": _credits(place.get("attributions"), "provider", "providerUri"),
         "cuisines": cuisines[:3],
         "rating": float(place.get("rating") or 0),
         "rating_count": int(place.get("userRatingCount") or 0),
@@ -404,7 +367,7 @@ def extract_card(place: dict, origin_lat: float, origin_lng: float) -> Optional[
         "lng": lng,
         "distance_mi": distance,
         "maps_url": place.get("googleMapsUri"),
-        "_photo_name": ((place.get("photos") or [{}])[0]).get("name"),
+        "_photo_name": photo.get("name"),
         # Full, untruncated place types for server-side filtering (e.g.
         # dislike matching) — "cuisines" above is display-only and capped
         # to 3 labels, so filters must not key off it. Stripped before the
@@ -414,3 +377,8 @@ def extract_card(place: dict, origin_lat: float, origin_lng: float) -> Optional[
     if open_now is not None:
         card["open_now"] = bool(open_now)
     return card
+
+
+def public_card(card: dict) -> dict:
+    """The card without the fields that only the server uses."""
+    return {k: v for k, v in card.items() if not k.startswith("_")}

@@ -62,7 +62,7 @@ export function CardStack({ onSwipe, triggerRef, onCardTap, onError }: CardStack
     return (
       <div className="card-stack card-stack--loading">
         <div className="card-stack__skeleton">
-          <div className="card-stack__skeleton-poster" />
+          <div className="card-stack__skeleton-photo" />
           <div className="card-stack__skeleton-info">
             <div className="card-stack__skeleton-line card-stack__skeleton-line--title" />
             <div className="card-stack__skeleton-line card-stack__skeleton-line--meta" />
@@ -73,7 +73,7 @@ export function CardStack({ onSwipe, triggerRef, onCardTap, onError }: CardStack
           </div>
         </div>
         <div className="card-stack__skeleton card-stack__skeleton--back">
-          <div className="card-stack__skeleton-poster" />
+          <div className="card-stack__skeleton-photo" />
         </div>
       </div>
     );

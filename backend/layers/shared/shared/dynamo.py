@@ -1,8 +1,9 @@
-"""DynamoDB client and helpers for the Showmance single-table design."""
+"""DynamoDB client and helpers for the Forkd single-table design."""
 
 import os
 import boto3
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 from typing import Any, Optional
 
 
@@ -21,6 +22,37 @@ def get_table():
 def put_item(item: dict) -> dict:
     """Put an item into the table."""
     return get_table().put_item(Item=item)
+
+
+def _unless_condition_fails(write) -> bool:
+    """Run a conditional write; False if its condition did not hold."""
+    try:
+        write()
+        return True
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return False
+        raise
+
+
+def put_if_absent(item: dict) -> bool:
+    """Put an item unless one with its key exists. Returns whether it was new."""
+    return _unless_condition_fails(lambda: get_table().put_item(
+        Item=item, ConditionExpression="attribute_not_exists(PK)",
+    ))
+
+
+def add_within_limit(pk: str, sk: str, counter: str, amount: int, limit: int) -> bool:
+    """Atomically add to a counter, or return False if it would pass the limit."""
+    if amount > limit:
+        return False
+    return _unless_condition_fails(lambda: get_table().update_item(
+        Key={"PK": pk, "SK": sk},
+        UpdateExpression="ADD #c :n",
+        ConditionExpression="attribute_not_exists(#c) OR #c <= :room",
+        ExpressionAttributeNames={"#c": counter},
+        ExpressionAttributeValues={":n": amount, ":room": limit - amount},
+    ))
 
 
 def get_item(pk: str, sk: str) -> Optional[dict]:

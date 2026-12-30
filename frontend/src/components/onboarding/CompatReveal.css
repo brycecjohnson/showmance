@@ -57,7 +57,7 @@
   margin: 0;
 }
 
-.compat-reveal__genres {
+.compat-reveal__cuisines {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -65,7 +65,7 @@
   width: 100%;
 }
 
-.compat-reveal__genres-label {
+.compat-reveal__cuisines-label {
   font-size: 0.75rem;
   color: var(--color-text-secondary);
   text-transform: uppercase;
@@ -73,14 +73,14 @@
   margin: 0;
 }
 
-.compat-reveal__genre-tags {
+.compat-reveal__cuisine-tags {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.5rem;
 }
 
-.compat-reveal__genre-tag {
+.compat-reveal__cuisine-tag {
   padding: 0.25rem 0.75rem;
   border-radius: var(--radius-full);
   background: var(--color-bg);

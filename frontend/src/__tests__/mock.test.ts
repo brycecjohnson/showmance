@@ -39,7 +39,7 @@ describe('mock.createRoom', () => {
     const mock = await loadMock();
     const { room_code, partner_id } = await resolved(mock.createRoom());
 
-    expect(room_code).toMatch(/^EATS-[A-Z2-9]{4}$/);
+    expect(room_code).toMatch(/^EATS-[A-Z2-9]{6}$/);
     expect(partner_id).toBe(FIXED_UUID);
   });
 });
@@ -128,7 +128,6 @@ describe('mock.recordSwipe', () => {
         }),
       );
       expect(result.matched).toBe(false);
-      expect(result.match).toBeUndefined();
     }
   });
 
@@ -147,8 +146,6 @@ describe('mock.recordSwipe', () => {
     );
 
     expect(result.matched).toBe(true);
-    expect(result.match).toBeDefined();
-    expect(result.match!.place_id).toBe(cards[0].place_id);
   });
 });
 

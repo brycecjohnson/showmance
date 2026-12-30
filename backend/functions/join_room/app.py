@@ -11,7 +11,7 @@ from shared.validation import get_path_param, is_valid_room_code
 def handler(event, context):
     code = get_path_param(event, "code")
     if not code or not is_valid_room_code(code):
-        return error("Invalid room code. Expected format: EATS-XXXX")
+        return error("Invalid room code. Expected format: EATS-XXXXXX")
 
     try:
         room = get_item(f"ROOM#{code}", "METADATA")

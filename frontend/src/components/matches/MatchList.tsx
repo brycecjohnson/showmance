@@ -3,8 +3,10 @@ import { AnimatePresence } from 'framer-motion';
 import { MatchItem } from './MatchItem';
 import { MatchFilters, type SortOption } from './MatchFilters';
 import { CardDetail } from '../cards/CardDetail';
-import type { RestaurantCard } from '../../types/card';
+import type { Credit } from '../../types/card';
 import type { Match } from '../../types/match';
+import { Attribution } from '../ui/Attribution';
+import { Button } from '../ui/Button';
 import { Toast } from '../ui/Toast';
 import { useToast } from '../../hooks/useToast';
 import './MatchList.css';
@@ -12,10 +14,16 @@ import './MatchList.css';
 interface MatchListProps {
   matches: Match[];
   isLoading: boolean;
+  loadFailed: boolean;
+  onRetry: () => void;
   onMarkVisited: (placeId: string) => Promise<void>;
 }
 
-export function MatchList({ matches, isLoading, onMarkVisited }: MatchListProps) {
+function uniqueByName(credits: Credit[]): Credit[] {
+  return [...new Map(credits.map((c) => [c.name, c])).values()];
+}
+
+export function MatchList({ matches, isLoading, loadFailed, onRetry, onMarkVisited }: MatchListProps) {
   const [selectedCuisine, setSelectedCuisine] = useState<string | null>(null);
   const [selectedPrice, setSelectedPrice] = useState<number | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>('matched_at');
@@ -84,27 +92,12 @@ export function MatchList({ matches, isLoading, onMarkVisited }: MatchListProps)
     }
   }, [detailMatch, onMarkVisited, showToast]);
 
-  const detailCard: RestaurantCard | null = detailMatch
-    ? {
-        place_id: detailMatch.place_id,
-        name: detailMatch.name,
-        photo_url: detailMatch.photo_url,
-        cuisines: detailMatch.cuisines,
-        rating: detailMatch.rating,
-        rating_count: 0,
-        price_level: detailMatch.price_level,
-        address: detailMatch.address,
-        distance_mi: detailMatch.distance_mi,
-        maps_url: detailMatch.maps_url,
-      }
-    : null;
-
   if (isLoading && matches.length === 0) {
     return (
       <div className="match-list__skeleton-wrap">
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="match-list__skeleton-row">
-            <div className="match-list__skeleton-poster" />
+            <div className="match-list__skeleton-photo" />
             <div className="match-list__skeleton-content">
               <div className="match-list__skeleton-line match-list__skeleton-line--title" />
               <div className="match-list__skeleton-line match-list__skeleton-line--meta" />
@@ -112,6 +105,15 @@ export function MatchList({ matches, isLoading, onMarkVisited }: MatchListProps)
             </div>
           </div>
         ))}
+      </div>
+    );
+  }
+
+  if (loadFailed && matches.length === 0) {
+    return (
+      <div className="match-list__empty">
+        <p className="match-list__empty-text">Couldn't load your places.</p>
+        <Button variant="secondary" onClick={onRetry}>Try again</Button>
       </div>
     );
   }
@@ -151,6 +153,13 @@ export function MatchList({ matches, isLoading, onMarkVisited }: MatchListProps)
         </div>
       ) : (
         <div className="match-list__items">
+          <Attribution
+            card={{
+              photo_url: null, // photographers are credited when a place is opened
+              photo_credits: filtered[0].photo_credits,
+              provider_credits: uniqueByName(filtered.flatMap((m) => m.provider_credits ?? [])),
+            }}
+          />
           <AnimatePresence mode="popLayout">
             {filtered.map((match) => (
               <MatchItem
@@ -165,7 +174,7 @@ export function MatchList({ matches, isLoading, onMarkVisited }: MatchListProps)
       )}
 
       <CardDetail
-        card={detailCard}
+        card={detailMatch}
         isOpen={detailMatch !== null}
         onClose={handleDetailClose}
         onMarkVisited={handleDetailMarkVisited}

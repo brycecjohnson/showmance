@@ -1,8 +1,6 @@
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 4;
 const STATIC_CACHE = `forkd-static-v${CACHE_VERSION}`;
-const IMAGE_CACHE = `forkd-images-v${CACHE_VERSION}`;
 const OFFLINE_URL = '/offline.html';
-const IMAGE_CACHE_LIMIT = 200;
 
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -12,14 +10,6 @@ const PRECACHE_URLS = [
 
 // Static asset extensions to cache-first
 const STATIC_EXTENSIONS = /\.(js|css|woff2?|ttf|otf|eot|ico|png|svg)$/;
-
-// Restaurant photo hosts (mock fixtures + Google Places photo CDN)
-const IMAGE_HOSTS = [
-  'images.unsplash.com',
-  'places.googleapis.com',
-  'lh3.googleusercontent.com',
-  'maps.googleapis.com',
-];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -33,7 +23,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== STATIC_CACHE && key !== IMAGE_CACHE)
+          .filter((key) => key !== STATIC_CACHE)
           .map((key) => caches.delete(key))
       )
     )
@@ -41,19 +31,13 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Trim image cache to keep under the limit, evicting oldest entries
-async function trimImageCache() {
-  const cache = await caches.open(IMAGE_CACHE);
-  const keys = await cache.keys();
-  if (keys.length > IMAGE_CACHE_LIMIT) {
-    const toDelete = keys.slice(0, keys.length - IMAGE_CACHE_LIMIT);
-    await Promise.all(toDelete.map((req) => cache.delete(req)));
-  }
-}
-
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
+
+  // Only the app's own files are kept. The API and photo hosts serve Google
+  // data, which must not be stored (docs/specs/first-deploy.md, R1).
+  if (url.origin !== self.location.origin) return;
 
   // Navigation requests: network-first with offline fallback
   if (request.mode === 'navigate') {
@@ -65,26 +49,6 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(() => caches.match(OFFLINE_URL))
-    );
-    return;
-  }
-
-  // Restaurant photos: cache-first, evict oldest when over limit
-  if (IMAGE_HOSTS.includes(url.hostname)) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(IMAGE_CACHE).then((cache) => {
-              cache.put(request, clone);
-              trimImageCache();
-            });
-          }
-          return response;
-        });
-      })
     );
     return;
   }
@@ -102,22 +66,6 @@ self.addEventListener('fetch', (event) => {
           return response;
         });
       })
-    );
-    return;
-  }
-
-  // API calls: network-first, return cached if offline
-  if (url.pathname.startsWith('/api') || url.hostname.includes('api.')) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok && request.method === 'GET') {
-            const clone = response.clone();
-            caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request))
     );
     return;
   }

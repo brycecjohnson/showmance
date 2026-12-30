@@ -3,6 +3,7 @@ import { getCards } from '../api/cards';
 import { useRoomContext } from '../context/RoomContext';
 import type { RestaurantCard } from '../types/card';
 import { CARDS_PREFETCH_THRESHOLD } from '../utils/constants';
+import { unsavedPlaceIds } from '../utils/unsavedSwipes';
 
 /** Dismissed cards whose swipes may still be saving when we ask for more. */
 const RECENTLY_DISMISSED = 10;
@@ -35,6 +36,7 @@ export function useCards() {
     const exclude = new Set([
       ...ids.slice(Math.max(0, dismissed - RECENTLY_DISMISSED)),
       ...resent,
+      ...unsavedPlaceIds(roomCode),
     ]);
     try {
       const data = await getCards(roomCode, [...exclude]);

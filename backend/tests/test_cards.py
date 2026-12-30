@@ -1,7 +1,5 @@
 """Deck builder: nearby search stubs, dedupe, filters, ranking, caching."""
 
-import json
-
 import shared.places as places
 from conftest import load_handler, make_event, body_of
 
@@ -162,22 +160,104 @@ def test_swiped_places_excluded(located_room, monkeypatch):
     assert "p-thai-1" in ids_b
 
 
-def test_nearby_results_cached_across_calls(located_room, monkeypatch):
+def searches(calls):
+    return sum(1 for u in calls if "searchNearby" in u)
+
+
+def test_finished_cuisines_are_not_searched_again(located_room, google):
     code, member_a, member_b = located_room
-    counters = install_google_stub(monkeypatch)
     save_prefs(code, member_a, ["thai"])
     save_prefs(code, member_b, ["thai"])
 
+    assert len(body_of(get_cards(code, member_a))["cards"]) == 1
+    swipe_left(code, member_a, "place-1")
+    assert searches(google) == 1
+
+    # Nothing left for this member, which the stored place IDs already show
+    data = body_of(get_cards(code, member_a))
+    assert data == {"cards": [], "has_more": False}
+    assert searches(google) == 1
+
+    # The partner hasn't swiped, so for them it is searched live
+    assert len(body_of(get_cards(code, member_b))["cards"]) == 1
+    assert searches(google) == 2
+
+
+def test_changing_the_radius_searches_again(located_room, google):
+    code, member_a, member_b = located_room
+    save_prefs(code, member_a, ["thai"])
+    save_prefs(code, member_b, ["thai"])
     get_cards(code, member_a)
-    nearby_calls_first = sum(1 for u in counters["calls"] if "searchNearby" in u)
+    swipe_left(code, member_a, "place-1")
+    load_handler("set_location")(
+        make_event(body={"lat": 30.2672, "lng": -97.7431, "radius_m": 16093},
+                   path_params={"code": code}, member_id=member_a), None)
 
-    # Simulate a new Lambda invocation: memory cache gone, DynamoDB cache warm
-    places._mem_cache.clear()
-    get_cards(code, member_b)
-    nearby_calls_second = sum(1 for u in counters["calls"] if "searchNearby" in u)
+    get_cards(code, member_a)
+    assert searches(google) == 2
 
-    assert nearby_calls_first == 1
-    assert nearby_calls_second == 1  # served from DynamoDB cache
+
+def test_nothing_outside_the_radius(located_room, monkeypatch):
+    code, member_a, member_b = located_room
+    save_prefs(code, member_a, ["thai"])
+    save_prefs(code, member_b, ["thai"])
+    load_handler("set_location")(
+        make_event(body={"lat": 30.2672, "lng": -97.7431, "radius_m": 1609},
+                   path_params={"code": code}, member_id=member_a), None)
+    requests = []
+
+    def fake_http(url, method="GET", body=None, headers=None):
+        if "searchNearby" in url:
+            requests.append(body["locationRestriction"]["circle"])
+            return {"places": [
+                fake_place("p-near", "Near", ["thai_restaurant"], photo=False),
+                fake_place("p-far", "Far", ["thai_restaurant"], lat=30.3106, photo=False),
+            ]}
+
+    monkeypatch.setattr(places, "_http_json", fake_http)
+    cards = body_of(get_cards(code, member_a))["cards"]
+    assert [c["place_id"] for c in cards] == ["p-near"]
+    # Searched around the room's exact spot, not a shared grid square
+    assert requests == [
+        {"center": {"latitude": 30.2672, "longitude": -97.7431}, "radius": 1609.0},
+    ]
+
+
+def test_outage_is_an_error_not_an_empty_deck(located_room, monkeypatch):
+    code, member_a, member_b = located_room
+    everything = list(places.CUISINE_PLACE_TYPES)
+    save_prefs(code, member_a, everything)
+    save_prefs(code, member_b, everything)
+    calls = []
+    monkeypatch.setattr(places, "_http_json", lambda url, **k: calls.append(url))
+
+    assert get_cards(code, member_a)["statusCode"] == 503
+    assert len(calls) == 6  # gives up after one round
+
+
+def test_missing_key_is_an_error_and_calls_nothing(located_room, google, monkeypatch):
+    code, member_a, _b = located_room
+    monkeypatch.setenv("GOOGLE_API_KEY", "")
+    assert get_cards(code, member_a)["statusCode"] == 503
+    assert google == []
+
+
+def test_partial_outage_shows_what_it_found(located_room, monkeypatch):
+    code, member_a, member_b = located_room
+    save_prefs(code, member_a, ["thai", "sushi"])
+    save_prefs(code, member_b, ["thai", "sushi"])
+
+    def fake_http(url, method="GET", body=None, headers=None):
+        if "searchNearby" in url and "thai_restaurant" in body["includedTypes"]:
+            return {"places": [fake_place("p-one", "One", ["thai_restaurant"], photo=False)]}
+
+    monkeypatch.setattr(places, "_http_json", fake_http)
+    data = body_of(get_cards(code, member_a))
+    assert [c["place_id"] for c in data["cards"]] == ["p-one"]
+    assert data["has_more"] is True  # sushi still has to be tried
+
+    swipe_left(code, member_a, "p-one")
+    assert get_cards(code, member_a)["statusCode"] == 503
 
 
 def test_dislike_filter_uses_full_type_set_not_truncated_labels(located_room, monkeypatch):
