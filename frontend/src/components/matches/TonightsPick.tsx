@@ -1,8 +1,10 @@
 import { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Attribution } from '../ui/Attribution';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import { priceLabel } from '../../utils/constants';
+import { ApiError } from '../../api/client';
 import type { Match } from '../../types/match';
 import './TonightsPick.css';
 
@@ -17,17 +19,23 @@ export function TonightsPick({ isOpen, onClose, onPick, onVisited }: TonightsPic
   const [pick, setPick] = useState<Match | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [pickKey, setPickKey] = useState(0);
 
   const fetchPick = useCallback(async () => {
     setIsLoading(true);
     setRevealed(false);
+    setFailed(false);
     try {
       const result = await onPick();
       setPick(result);
       // Small delay then reveal
       setTimeout(() => setRevealed(true), 100);
       setPickKey((k) => k + 1);
+    } catch (err) {
+      setPick(null);
+      // 404 means there is nothing left to pick from
+      setFailed(!(err instanceof ApiError && err.status === 404));
     } finally {
       setIsLoading(false);
     }
@@ -99,8 +107,14 @@ export function TonightsPick({ isOpen, onClose, onPick, onVisited }: TonightsPic
 
             {!isLoading && !pick && (
               <div className="tonights-pick__empty">
-                <p>No unvisited matches available.</p>
-                <p className="tonights-pick__empty-sub">Keep swiping to build your list of places to try!</p>
+                {failed ? (
+                  <p>Couldn't load a restaurant. Try again in a moment.</p>
+                ) : (
+                  <>
+                    <p>No unvisited matches available.</p>
+                    <p className="tonights-pick__empty-sub">Keep swiping to build your list of places to try!</p>
+                  </>
+                )}
                 <Button variant="secondary" onClick={handleDismiss}>
                   Close
                 </Button>
@@ -119,7 +133,7 @@ export function TonightsPick({ isOpen, onClose, onPick, onVisited }: TonightsPic
                 >
                   {pick.photo_url && (
                     <img
-                      className="tonights-pick__poster"
+                      className="tonights-pick__photo"
                       src={pick.photo_url}
                       alt={pick.name}
                     />
@@ -138,9 +152,9 @@ export function TonightsPick({ isOpen, onClose, onPick, onVisited }: TonightsPic
                     {pick.distance_mi !== null && <span>{pick.distance_mi.toFixed(1)} mi</span>}
                   </div>
 
-                  <div className="tonights-pick__genres">
+                  <div className="tonights-pick__cuisines">
                     {pick.cuisines.map((cuisine) => (
-                      <span key={cuisine} className="tonights-pick__genre-tag">{cuisine}</span>
+                      <span key={cuisine} className="tonights-pick__cuisine-tag">{cuisine}</span>
                     ))}
                   </div>
 
@@ -152,6 +166,8 @@ export function TonightsPick({ isOpen, onClose, onPick, onVisited }: TonightsPic
                   >
                     {pick.address}
                   </a>
+
+                  <Attribution card={pick} />
                 </motion.div>
               </AnimatePresence>
             )}

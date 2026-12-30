@@ -97,6 +97,11 @@ jobs:
             URL=$(aws cloudformation describe-stacks --stack-name forkd \
               --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
           fi
+          # A missing address would build the demo with made-up restaurants
+          case "$URL" in
+            https://*) ;;
+            *) echo "::error::No API address found. Deploy the backend first."; exit 1 ;;
+          esac
           echo "url=$URL" >> "$GITHUB_OUTPUT"
 
       - name: Install frontend dependencies

@@ -32,7 +32,7 @@
   z-index: -1;
 }
 
-.card-stack__skeleton-poster {
+.card-stack__skeleton-photo {
   flex: 1;
   background: linear-gradient(
     110deg,

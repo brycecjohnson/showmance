@@ -1,6 +1,10 @@
 # Forkd review
 
-Reviewed 2026-12-29 at commit `984bd52`. No app code was changed.
+Reviewed 2026-12-29 at commit `984bd52`. The list below is kept up to date; the
+details further down describe the app as it was on that day.
+
+Items A5 to A10 were done together under `docs/specs/first-deploy.md`. That also
+settled B5, B6, B9 and C6. B8 is closed as "won't do": photos may not be stored.
 
 ## Summary
 
@@ -28,12 +32,12 @@ How each finding was checked:
 - [x] **A2. The last few restaurants are shown twice** [R]
 - [x] **A3. Only 6 cuisines are ever searched, picked alphabetically** [R]
 - [x] **A4. Leaving a room locks you out of it for good** [R]
-- [ ] **A5. 1-mile search can return places 3 miles away** [R]
-- [ ] **A6. A Google outage looks like "You've seen every spot nearby!"** [R]
-- [ ] **A7. Failed swipes are lost, though the app says "we'll retry"** [C]
-- [ ] **A8. Limit how much a stranger could spend on your Google key** [C]
-- [ ] **A9. Google caching and attribution rules** [V]
-- [ ] **A10. Deploy workflow and setup gaps** [R/C]
+- [x] **A5. 1-mile search can return places 3 miles away** [R]
+- [x] **A6. A Google outage looks like "You've seen every spot nearby!"** [R]
+- [x] **A7. Failed swipes are lost, though the app says "we'll retry"** [C]
+- [x] **A8. Limit how much a stranger could spend on your Google key** [C]
+- [x] **A9. Google caching and attribution rules** [V]
+- [x] **A10. Deploy workflow and setup gaps** [R/C]
 
 ### B. Fix before relying on it for real dinners
 
@@ -41,11 +45,11 @@ How each finding was checked:
 - [ ] **B2. Second partner overwrites the first partner's budget** [R]
 - [ ] **B3. Compatibility score ignores your partner** [C]
 - [ ] **B4. No sign of whether your partner has joined** [C]
-- [ ] **B5. "Open now" can be up to a day old** [C]
-- [ ] **B6. Swiping right again un-marks a visited place** [R]
+- [x] **B5. "Open now" can be up to a day old** [C]
+- [x] **B6. Swiping right again un-marks a visited place** [R]
 - [x] **B7. Failed room join moves on as if it worked** [R]
-- [ ] **B8. Restaurant photos are never cached offline** [C]
-- [ ] **B9. Slow first deck: up to 26 Google calls, one at a time** [C]
+- [x] **B8. Restaurant photos are never cached offline** [C]
+- [x] **B9. Slow first deck: up to 26 Google calls, one at a time** [C]
 
 ### C. Cleanup
 
@@ -54,7 +58,7 @@ How each finding was checked:
 - [ ] **C3.** Enlarge small tap targets: Settings buttons are 36px high and the share icon is 28px; the project rule is 44px
 - [ ] **C4.** Ignore arrow keys while the detail sheet is open; they swipe the card behind it [R]
 - [ ] **C5.** Let the match-list price filter handle free places
-- [ ] **C6.** Expire the in-memory cache in `places.py`, which currently ignores its time limits
+- [x] **C6.** Expire the in-memory cache in `places.py`, which currently ignores its time limits
 - [ ] **C7.** Fix the 3 lint problems
 - [ ] **C8.** Share the repeated room/membership check across the 7 handlers that copy it
 - [ ] **C9.** Bring `CLAUDE.md`, `DESIGN.md` and the PR title up to date

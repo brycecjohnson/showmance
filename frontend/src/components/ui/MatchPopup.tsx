@@ -1,18 +1,19 @@
 import { motion, AnimatePresence } from 'framer-motion';
+import { Attribution } from './Attribution';
 import { Button } from './Button';
+import type { RestaurantCard } from '../../types/card';
 import './MatchPopup.css';
 
 interface MatchPopupProps {
-  isOpen: boolean;
-  name: string;
-  photoUrl: string | null;
+  /** The restaurant that matched; the popup is open while this is set. */
+  card: RestaurantCard | null;
   onClose: () => void;
 }
 
-export function MatchPopup({ isOpen, name, photoUrl, onClose }: MatchPopupProps) {
+export function MatchPopup({ card, onClose }: MatchPopupProps) {
   return (
     <AnimatePresence>
-      {isOpen && (
+      {card && (
         <motion.div
           className="match-popup-overlay"
           initial={{ opacity: 0 }}
@@ -29,14 +30,15 @@ export function MatchPopup({ isOpen, name, photoUrl, onClose }: MatchPopupProps)
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="match-popup__title">It's a Match!</h2>
-            {photoUrl && (
+            {card.photo_url && (
               <img
-                className="match-popup__poster"
-                src={photoUrl}
-                alt={name}
+                className="match-popup__photo"
+                src={card.photo_url}
+                alt={card.name}
               />
             )}
-            <p className="match-popup__name">{name}</p>
+            <p className="match-popup__name">{card.name}</p>
+            <Attribution card={card} />
             <p className="match-popup__subtitle">You both want to eat here</p>
             <Button onClick={onClose} fullWidth>
               Keep Swiping

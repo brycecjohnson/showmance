@@ -1,7 +1,8 @@
 export const API_BASE_URL =
-  import.meta.env.VITE_API_URL || 'https://api.forkd.app';
+  import.meta.env.VITE_API_URL ?? '';
 
 export const ROOM_CODE_PREFIX = 'EATS';
+export const ROOM_CODE_EXAMPLE = 'EATS-XXXXXX';
 
 export interface CuisineOption {
   id: string;
@@ -63,5 +64,6 @@ export const STORAGE_KEYS = {
   PARTNER_ID: 'forkd_partner_id',
   ONBOARDING_COMPLETE: 'forkd_onboarding_complete',
   LAST_SEEN_MATCHES: 'forkd_last_seen_matches',
+  UNSAVED_SWIPES: 'forkd_unsaved_swipes',
   INSTALL_DISMISSED: 'forkd_install_dismissed',
 } as const;

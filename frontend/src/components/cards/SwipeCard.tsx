@@ -7,7 +7,8 @@ import {
   type PanInfo,
 } from 'framer-motion';
 import { SWIPE_THRESHOLD, CARD_ROTATION_FACTOR, priceLabel } from '../../utils/constants';
-import { PosterImage } from '../ui/PosterImage';
+import { Attribution } from '../ui/Attribution';
+import { PlacePhoto } from '../ui/PlacePhoto';
 import type { RestaurantCard } from '../../types/card';
 import './SwipeCard.css';
 
@@ -83,13 +84,13 @@ export function SwipeCard({ card, onSwipe, isTop, stackIndex, onTap, triggerRef 
         }}
       >
         {card.photo_url ? (
-          <PosterImage
-            className="swipe-card__poster"
+          <PlacePhoto
+            className="swipe-card__photo"
             src={card.photo_url}
             alt={card.name}
           />
         ) : (
-          <div className="swipe-card__poster swipe-card__poster--empty">
+          <div className="swipe-card__photo swipe-card__photo--empty">
             No Photo
           </div>
         )}
@@ -124,14 +125,14 @@ export function SwipeCard({ card, onSwipe, isTop, stackIndex, onTap, triggerRef 
       </motion.div>
 
       {card.photo_url ? (
-        <PosterImage
-          className="swipe-card__poster"
+        <PlacePhoto
+          className="swipe-card__photo"
           src={card.photo_url}
           alt={card.name}
           draggable={false}
         />
       ) : (
-        <div className="swipe-card__poster swipe-card__poster--empty">
+        <div className="swipe-card__photo swipe-card__photo--empty">
           No Photo
         </div>
       )}
@@ -161,14 +162,15 @@ export function SwipeCard({ card, onSwipe, isTop, stackIndex, onTap, triggerRef 
           )}
         </div>
         {card.cuisines.length > 0 && (
-          <div className="swipe-card__genres">
+          <div className="swipe-card__cuisines">
             {card.cuisines.slice(0, 3).map((cuisine) => (
-              <span key={cuisine} className="swipe-card__genre-tag">
+              <span key={cuisine} className="swipe-card__cuisine-tag">
                 {cuisine}
               </span>
             ))}
           </div>
         )}
+        <Attribution card={card} links={false} />
       </div>
     </motion.div>
   );

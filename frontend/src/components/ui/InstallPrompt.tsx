@@ -67,7 +67,7 @@ export function InstallPrompt() {
   return (
     <div className="install-prompt">
       <div className="install-prompt__text">
-        Install Showmance for the best experience
+        Install Forkd for the best experience
       </div>
       <div className="install-prompt__actions">
         <button

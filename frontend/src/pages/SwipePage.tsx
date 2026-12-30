@@ -6,6 +6,7 @@ import { CardDetail } from '../components/cards/CardDetail';
 import { MatchPopup } from '../components/ui/MatchPopup';
 import { Toast } from '../components/ui/Toast';
 import { useSwipe } from '../hooks/useSwipe';
+import { isTemporary } from '../api/client';
 import { useRoomContext } from '../context/RoomContext';
 import { useToast } from '../hooks/useToast';
 import type { RestaurantCard } from '../types/card';
@@ -14,34 +15,32 @@ import './SwipePage.css';
 
 export function SwipePage() {
   const navigate = useNavigate();
-  const { swipe, clearResult } = useSwipe();
+  const swipe = useSwipe();
   const { isSolo } = useRoomContext();
   const triggerRef = useRef<((dir: 'left' | 'right') => void) | null>(null);
-  const [matchInfo, setMatchInfo] = useState<{ name: string; photoUrl: string | null } | null>(null);
+  const [match, setMatch] = useState<RestaurantCard | null>(null);
   const [detailCard, setDetailCard] = useState<RestaurantCard | null>(null);
   const { toast, showToast, clearToast } = useToast();
 
   const handleSwipe = useCallback(
-    async (_placeId: string, direction: SwipeDirection, card: RestaurantCard) => {
+    async (placeId: string, direction: SwipeDirection, card: RestaurantCard) => {
       try {
-        const result = await swipe(card, direction);
-        if (result.matched && result.match && !isSolo) {
-          setMatchInfo({
-            name: result.match.name,
-            photoUrl: result.match.photo_url,
-          });
-        }
-      } catch {
-        showToast('Swipe failed to save. Keep going — we\'ll retry.');
+        const result = await swipe(placeId, direction);
+        if (result.matched && !isSolo) setMatch(card);
+      } catch (err) {
+        showToast(
+          isTemporary(err)
+            ? "Couldn't save that swipe yet. We'll keep trying."
+            : "That swipe couldn't be saved.",
+        );
       }
     },
     [swipe, showToast, isSolo],
   );
 
   const handleCloseMatch = useCallback(() => {
-    setMatchInfo(null);
-    clearResult();
-  }, [clearResult]);
+    setMatch(null);
+  }, []);
 
   const handleCardTap = useCallback((card: RestaurantCard) => {
     setDetailCard(card);
@@ -126,9 +125,7 @@ export function SwipePage() {
       </div>
 
       <MatchPopup
-        isOpen={matchInfo !== null}
-        name={matchInfo?.name ?? ''}
-        photoUrl={matchInfo?.photoUrl ?? null}
+        card={match}
         onClose={handleCloseMatch}
       />
 

@@ -1,11 +1,13 @@
 {
-  "name": "frontend",
+  "name": "forkd",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:demo": "VITE_MOCK_API=true npm run build",
+    "test": "vitest run",
     "lint": "eslint .",
     "preview": "vite preview"
   },

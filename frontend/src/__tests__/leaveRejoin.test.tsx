@@ -21,7 +21,7 @@ vi.mock('../api/rooms', () => ({
 
 import { getRoom, joinRoom, leaveRoom } from '../api/rooms';
 
-const me = { roomCode: 'EATS-AB12', partnerId: '0f8fad5b-d9cb-469f-a165-70867728950e' };
+const me = { roomCode: 'EATS-AB12CD', partnerId: '0f8fad5b-d9cb-469f-a165-70867728950e' };
 const room: Room = {
   room_code: me.roomCode,
   partner_number: 1,
@@ -116,7 +116,7 @@ describe('RejoinPage', () => {
 
   it('restores the same member and their finished setup', async () => {
     renderAt(path);
-    await userEvent.click(screen.getByRole('button', { name: /rejoin EATS-AB12/i }));
+    await userEvent.click(screen.getByRole('button', { name: /rejoin EATS-AB12CD/i }));
     expect(await screen.findByText('onboarding screen')).toBeInTheDocument();
     expect(getRoom).toHaveBeenCalledWith(me.roomCode, me.partnerId);
     expect(storage.getPartnerId()).toBe(me.partnerId);
@@ -126,7 +126,7 @@ describe('RejoinPage', () => {
   it('explains a link that stopped working and saves nothing', async () => {
     vi.mocked(getRoom).mockRejectedValue(new ApiError(403, 'not a member'));
     renderAt(path);
-    await userEvent.click(screen.getByRole('button', { name: /rejoin EATS-AB12/i }));
+    await userEvent.click(screen.getByRole('button', { name: /rejoin EATS-AB12CD/i }));
     expect(await screen.findByText(/no longer works/i)).toBeInTheDocument();
     expect(storage.getRoomCode()).toBeNull();
   });
@@ -134,7 +134,7 @@ describe('RejoinPage', () => {
   it('does not replace a different member already on this phone', () => {
     signIn({ ...me, partnerId: '11111111-2222-4333-8444-555555555555' });
     renderAt(path);
-    expect(screen.getByText(/already in EATS-AB12/i)).toBeInTheDocument();
+    expect(screen.getByText(/already in EATS-AB12CD/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /rejoin/i })).not.toBeInTheDocument();
   });
 });
@@ -158,8 +158,8 @@ describe('JoinRoom', () => {
     const user = userEvent.setup();
     vi.mocked(joinRoom).mockRejectedValue(new ApiError(409, 'Room is already full'));
     renderJoin();
-    await user.type(screen.getByLabelText('Room Code'), 'eats-ab123');
-    expect(screen.getByLabelText('Room Code')).toHaveValue('EATS-AB12');
+    await user.type(screen.getByLabelText('Room Code'), 'eats-ab12cd3');
+    expect(screen.getByLabelText('Room Code')).toHaveValue('EATS-AB12CD');
     await user.click(screen.getByRole('button', { name: 'Join Room' }));
     expect(await screen.findByText('Room is already full')).toBeInTheDocument();
     expect(onJoined).not.toHaveBeenCalled();

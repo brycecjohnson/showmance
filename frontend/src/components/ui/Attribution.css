@@ -1,0 +1,17 @@
+.attribution {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.attribution a {
+  color: inherit;
+}
+
+/* Google sets the font, weight, size (12 to 16px) and color of its name */
+.attribution__google {
+  font-family: Roboto, sans-serif;
+  font-weight: 400;
+  color: #fff;
+  white-space: nowrap;
+}

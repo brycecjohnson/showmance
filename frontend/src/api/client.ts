@@ -69,4 +69,10 @@ export function put<T>(path: string, body?: unknown): Promise<T> {
   });
 }
 
+/** Whether the same request could work later: no connection, a busy or broken
+ *  server. Anything else means the server understood it and said no. */
+export function isTemporary(err: unknown): boolean {
+  return !(err instanceof ApiError) || err.status === 429 || err.status >= 500;
+}
+
 export { ApiError };

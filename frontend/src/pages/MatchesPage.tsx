@@ -7,7 +7,6 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { useRoomContext } from '../context/RoomContext';
 import { useMatches } from '../hooks/useMatches';
-import { setLastSeenMatches } from '../utils/storage';
 import './MatchesPage.css';
 
 export function MatchesPage() {
@@ -18,11 +17,10 @@ export function MatchesPage() {
   // badge, and Tonight's Pick all read/act on the same matches state, so a
   // markVisited from any of them is immediately reflected everywhere else
   // (previously each owned a separate useMatches() and could go stale).
-  const { matches, isLoading, fetchMatches, markVisited, pickTonight } = useMatches();
+  const { matches, isLoading, loadFailed, fetchMatches, markVisited, pickTonight } = useMatches();
 
   useEffect(() => {
-    // Opening this screen clears the "new match" badge on the bottom nav.
-    fetchMatches().then(() => setLastSeenMatches(new Date().toISOString()));
+    fetchMatches();
   }, [fetchMatches]);
 
   const unvisitedCount = useMemo(
@@ -67,7 +65,13 @@ export function MatchesPage() {
         </Button>
       </div>
 
-      <MatchList matches={matches} isLoading={isLoading} onMarkVisited={markVisited} />
+      <MatchList
+        matches={matches}
+        isLoading={isLoading}
+        loadFailed={loadFailed}
+        onRetry={fetchMatches}
+        onMarkVisited={markVisited}
+      />
 
       <TonightsPick
         isOpen={showPick}

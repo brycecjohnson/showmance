@@ -29,7 +29,7 @@
   margin: 0;
 }
 
-.match-popup__poster {
+.match-popup__photo {
   width: 160px;
   border-radius: var(--radius-md);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);

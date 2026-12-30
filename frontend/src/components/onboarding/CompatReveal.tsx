@@ -115,15 +115,15 @@ export function CompatReveal({ cuisinesLiked, onComplete }: CompatRevealProps) {
 
         {cuisinesLiked.length > 0 && (
           <motion.div
-            className="compat-reveal__genres"
+            className="compat-reveal__cuisines"
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 1.4 }}
           >
-            <p className="compat-reveal__genres-label">Your top cravings</p>
-            <div className="compat-reveal__genre-tags">
+            <p className="compat-reveal__cuisines-label">Your top cravings</p>
+            <div className="compat-reveal__cuisine-tags">
               {cuisinesLiked.slice(0, 5).map((cuisine) => (
-                <span key={cuisine} className="compat-reveal__genre-tag">
+                <span key={cuisine} className="compat-reveal__cuisine-tag">
                   {cuisineName(cuisine)}
                 </span>
               ))}

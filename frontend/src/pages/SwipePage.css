@@ -36,11 +36,6 @@
   padding: 0 1rem;
 }
 
-.swipe-page__placeholder {
-  color: var(--color-text-secondary);
-  text-align: center;
-}
-
 /* Like / Nope buttons */
 .swipe-page__actions {
   display: flex;

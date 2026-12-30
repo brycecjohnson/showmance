@@ -1,3 +1,8 @@
+export interface Credit {
+  name: string;
+  url?: string | null;
+}
+
 export interface RestaurantCard {
   place_id: string;
   name: string;
@@ -15,5 +20,9 @@ export interface RestaurantCard {
   phone?: string;
   website?: string;
   hours?: string[];
-  maps_url?: string;
+  maps_url?: string | null;
+  /** Sent with all Google data, and must be shown with it (see Attribution).
+   *  Missing on demo restaurants, which aren't Google's. */
+  photo_credits?: Credit[];
+  provider_credits?: Credit[];
 }

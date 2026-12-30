@@ -4,27 +4,28 @@ Couples restaurant-matching PWA. Tinder-style swiping: a quick cuisine round to
 calibrate tastes, then real nearby restaurants from Google Places. Partners
 swipe independently; mutual right-swipes land in a shared "Places to Try" list.
 
-This repo was pivoted from Showmance (movie/TV matching) — the room system,
-swipe engine, match pipeline, and AWS backend carry over; the content domain
-changed from TMDB titles to restaurants.
+The repo began as Showmance (movie/TV matching). The name is Forkd everywhere now;
+only `README.md` and `docs/` mention the old one, as history.
 
 ## Key Documents
 
 - `DESIGN.md` — Full product spec, data-source design (Google Places + caching),
   DynamoDB schema, API endpoints, and the staged implementation plan.
 
-Read it before making any architectural decisions.
+- `docs/specs/` — One spec per piece of work. Write it before the code, and commit
+  it first.
+- `docs/decisions.md` — Add an entry when a choice changes the design.
+- `REVIEW.md` — Prioritized to-do list.
+
+Read `DESIGN.md` and the current spec before making any architectural decisions.
 
 ## Pivot Status
 
 - **Stage 1 (done)**: frontend domain swap on mock data + rebrand
 - **Stage 2 (done)**: location capture + settings screens
-- **Stage 3 (code done, deploy pending)**: backend pivoted to Google Places —
-  all Lambdas rewritten, unit-tested against moto + stubbed Google HTTP.
-  Deploying needs the Stage 0 prerequisite: a GCP API key in SSM at
-  `/forkd/google-api-key`, then `sam build && sam deploy`. Place-type names in
-  `shared/places.py` (CUISINE_PLACE_TYPES) should be verified against Google's
-  Table A docs on first real call.
+- **Stage 3 (code done, never deployed)**: backend on Google Places, reworked by
+  `docs/specs/first-deploy.md`. Tested against moto + stubbed Google HTTP, not yet
+  against real Google or AWS. Setup steps are in `README.md`.
 - **Stage 4 (next)**: production polish + real-device shakedown
 
 ## Tech Stack Decisions (Finalized)
@@ -39,7 +40,7 @@ Read it before making any architectural decisions.
 | Backend | Python 3.12 Lambda functions | AWS SAM for IaC |
 | Database | DynamoDB single-table | PK/SK + 1 GSI. See DESIGN.md for schema |
 | API | API Gateway HTTP API | CORS enabled, routes to Lambda |
-| Content | Google Places API (New) + Geocoding | Cached in DynamoDB with TTL; field masks kept lean to control SKU cost |
+| Content | Google Places API (New) + Geocoding | Called live, never cached; monthly call limits in code |
 | Hosting | S3 + CloudFront | Static PWA files |
 | Notifications | On-next-open only | No WebSocket, no push notifications for MVP |
 | iOS | Capacitor wrap (Stage 5) | PWA first; native shell only for App Store submission |
@@ -64,27 +65,30 @@ The old `{media_type}` key slot became the domain slot (`restaurant`).
 | Swipe | `ROOM#{code}` | `SWIPE#restaurant#{place_id}#{member_id}` |
 | Swiped Set | `ROOM#{code}` | `SWIPED#restaurant#{member_id}` |
 | Match | `ROOM#{code}` | `MATCH#restaurant#{place_id}` |
-| Places Cache | `CACHE#{cache_key}` | `DATA` |
+| Seen places | `ROOM#{code}` | `SEEN#{settings hash}` (place IDs per cuisine, 24h TTL) |
+| Google call counters | `USAGE#GOOGLE` | `YYYY-MM` |
 
 GSI1 is for sorted match queries: `GSI1PK=ROOM#{code}#MATCHES#restaurant`,
 `GSI1SK=matched_at`.
 
 ## Conventions
 
-- Room codes follow pattern: `EATS-XXXX` (4 alphanumeric chars)
+- Room codes follow pattern: `EATS-XXXXXX` (6 characters, no 0/O/1/I)
 - Member identity is a UUID stored in localStorage (no auth system); rooms are
   couples-first but the data model is group-ready (`members` map, match =
   all members swiped right)
 - Each Lambda function lives in `backend/functions/{name}/app.py` with a `handler(event, context)` entry point
 - Shared code goes in the SAM Lambda Layer at `backend/layers/shared/shared/`
 - All Lambda responses use the shared `response.py` helper (standardized JSON + CORS headers)
-- Google Places responses are cached in DynamoDB under geohash-bucketed keys
-  with TTL auto-cleanup; place data caches max 30 days (ToS), `place_id` may
-  persist indefinitely
+- **Never store Google data except `place_id`**: not in DynamoDB, localStorage or
+  the service worker, and not in logs. `tests/test_google_rules.py` checks the table
+- Screens showing Google data must render `<Attribution>`
+- Every Google call goes through `shared/places.py`, which counts it against
+  `MONTHLY_LIMITS` first
 - Frontend API calls go through typed wrappers in `frontend/src/api/`; the mock
   layer (`frontend/src/api/mock.ts`) is active whenever `VITE_API_URL` is unset
 - Restaurant photos load from full URLs on the card (`photo_url`) — no image
-  host is hardcoded in components (the service worker whitelists photo hosts)
+  host is hardcoded in components
 
 ## Testing
 
@@ -101,5 +105,5 @@ criteria. Do not skip ahead — later stages depend on earlier infrastructure.
 ## Cost Target
 
 Under $1/month total. AWS free tier (Lambda, DynamoDB, API Gateway) plus
-pennies for S3/CloudFront. Google Places stays inside per-SKU free caps via
-caching; a $5 GCP budget alert is the tripwire.
+pennies for S3/CloudFront. Google calls stop in code just under each free monthly
+allowance.

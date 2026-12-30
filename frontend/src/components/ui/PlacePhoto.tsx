@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import './PosterImage.css';
+import './PlacePhoto.css';
 
-interface PosterImageProps {
+interface PlacePhotoProps {
   src: string;
   alt: string;
   className?: string;
@@ -9,7 +9,7 @@ interface PosterImageProps {
   draggable?: boolean;
 }
 
-export function PosterImage({ src, alt, className = '', lazy = false, draggable }: PosterImageProps) {
+export function PlacePhoto({ src, alt, className = '', lazy = false, draggable }: PlacePhotoProps) {
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -35,7 +35,7 @@ export function PosterImage({ src, alt, className = '', lazy = false, draggable 
 
   if (errored) {
     return (
-      <div className={`poster-image poster-image--fallback ${className}`}>
+      <div className={`place-photo place-photo--fallback ${className}`}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="32" height="32">
           <path d="M7 2v8a2 2 0 002 2v10M7 2v4M11 2v4M4 2v4a3 3 0 003 3" />
           <path d="M17 2c-1.7 0-3 2-3 5v4h3v11M17 2v20" />
@@ -45,8 +45,8 @@ export function PosterImage({ src, alt, className = '', lazy = false, draggable 
   }
 
   return (
-    <div className={`poster-image ${className}`}>
-      {!loaded && <div className="poster-image__shimmer" />}
+    <div className={`place-photo ${className}`}>
+      {!loaded && <div className="place-photo__shimmer" />}
       <img
         ref={imgRef}
         src={src}
@@ -55,7 +55,7 @@ export function PosterImage({ src, alt, className = '', lazy = false, draggable 
         draggable={draggable}
         onLoad={handleLoad}
         onError={handleError}
-        className={`poster-image__img ${loaded ? 'poster-image__img--loaded' : ''}`}
+        className={`place-photo__img ${loaded ? 'place-photo__img--loaded' : ''}`}
       />
     </div>
   );

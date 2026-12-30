@@ -13,6 +13,7 @@ import { ProtectedRoute } from './components/room/ProtectedRoute';
 import { InstallPrompt } from './components/ui/InstallPrompt';
 import { UpdateToast } from './components/ui/UpdateToast';
 import { OfflineBanner } from './components/ui/OfflineBanner';
+import { useResendSwipes } from './hooks/useResendSwipes';
 import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate';
 import './App.css';
 
@@ -26,6 +27,7 @@ const pageTransition = { duration: 0.15 };
 
 function AnimatedRoutes() {
   const location = useLocation();
+  useResendSwipes();
 
   return (
     <AnimatePresence mode="wait">

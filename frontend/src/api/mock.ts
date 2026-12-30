@@ -1,6 +1,7 @@
 /**
  * Mock API responses for local development without a backend.
- * Enabled when VITE_MOCK_API=true or when the real API is unreachable.
+ * Enabled when VITE_MOCK_API=true or no VITE_API_URL is set. A production
+ * build refuses to start without one of them (see vite.config.ts).
  *
  * The mock room is "located" in downtown Austin, TX — fixture restaurants
  * carry precomputed distances from that point.
@@ -20,7 +21,7 @@ function uuid(): string {
 function randomCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
-  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
   return `${ROOM_CODE_PREFIX}-${code}`;
 }
 
@@ -80,18 +81,10 @@ const mockVisited = new Set<string>();
 
 function cardToMatch(card: RestaurantCard): Match {
   return {
-    place_id: card.place_id,
-    name: card.name,
-    photo_url: card.photo_url,
+    ...card,
     matched_at: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
     visited: mockVisited.has(card.place_id),
     visited_at: mockVisited.has(card.place_id) ? new Date().toISOString() : null,
-    rating: card.rating,
-    price_level: card.price_level,
-    cuisines: card.cuisines,
-    address: card.address,
-    distance_mi: card.distance_mi,
-    maps_url: card.maps_url,
   };
 }
 
@@ -167,9 +160,6 @@ export const mock = {
   recordSwipe(payload: {
     place_id: string;
     direction: string;
-    room_code?: string;
-    partner_id?: string;
-    name?: string;
   }): Promise<SwipeResult> {
     mockSwiped.add(payload.place_id);
 
@@ -181,14 +171,7 @@ export const mock = {
         const match = cardToMatch(withDistance(card));
         match.matched_at = new Date().toISOString();
         mockMatches.set(card.place_id, match);
-        return delay({
-          matched: true,
-          match: {
-            place_id: card.place_id,
-            name: card.name,
-            photo_url: card.photo_url,
-          },
-        });
+        return delay({ matched: true });
       }
     }
     return delay({ matched: false });
