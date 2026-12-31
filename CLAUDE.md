@@ -1,11 +1,12 @@
-# Forkd
+# Hungerly
 
 Couples restaurant-matching PWA. Tinder-style swiping: a quick cuisine round to
 calibrate tastes, then real nearby restaurants from Google Places. Partners
 swipe independently; mutual right-swipes land in a shared "Places to Try" list.
 
-The repo began as Showmance (movie/TV matching). The name is Forkd everywhere now;
-only `README.md` and `docs/` mention the old one, as history.
+The repo began as Showmance (movie/TV matching) and was then called Forkd. The name is
+Hungerly everywhere now. The old names remain only as history in the docs, and in the
+Google key's parameter name, `/forkd/google-api-key`.
 
 ## Key Documents
 
@@ -23,9 +24,9 @@ Read `DESIGN.md` and the current spec before making any architectural decisions.
 
 - **Stage 1 (done)**: frontend domain swap on mock data + rebrand
 - **Stage 2 (done)**: location capture + settings screens
-- **Stage 3 (code done, never deployed)**: backend on Google Places, reworked by
-  `docs/specs/first-deploy.md`. Tested against moto + stubbed Google HTTP, not yet
-  against real Google or AWS. Setup steps are in `README.md`.
+- **Stage 3 (done, deployed 2026-12-30)**: backend on Google Places, reworked by
+  `docs/specs/first-deploy.md`. Live at https://d3u2pjovpqhjh0.cloudfront.net (stack `hungerly`,
+  us-east-1). Setup steps are in `README.md`.
 - **Stage 4 (next)**: production polish + real-device shakedown
 
 ## Tech Stack Decisions (Finalized)
@@ -53,7 +54,7 @@ Read `DESIGN.md` and the current spec before making any architectural decisions.
 - Min 44px touch targets
 - Mobile-first, desktop fallback (arrow keys + buttons for swiping)
 
-## DynamoDB Schema (Single Table: `forkd`)
+## DynamoDB Schema (Single Table: `hungerly`)
 
 Keys: PK (String), SK (String). GSI1: GSI1PK, GSI1SK. TTL attribute: `ttl`.
 The old `{media_type}` key slot became the domain slot (`restaurant`).

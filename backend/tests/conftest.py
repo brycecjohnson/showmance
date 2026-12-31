@@ -18,7 +18,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 LAYER_DIR = BACKEND_DIR / "layers" / "shared"
 sys.path.insert(0, str(LAYER_DIR))
 
-os.environ["TABLE_NAME"] = "forkd-test"
+os.environ["TABLE_NAME"] = "hungerly-test"
 os.environ["GOOGLE_API_KEY"] = "test-api-key"
 os.environ["AWS_DEFAULT_REGION"] = "us-east-1"
 os.environ.setdefault("AWS_ACCESS_KEY_ID", "testing")
@@ -31,7 +31,7 @@ def table():
     with mock_aws():
         client = boto3.client("dynamodb")
         client.create_table(
-            TableName="forkd-test",
+            TableName="hungerly-test",
             BillingMode="PAY_PER_REQUEST",
             AttributeDefinitions=[
                 {"AttributeName": "PK", "AttributeType": "S"},
@@ -59,7 +59,7 @@ def table():
         import shared.dynamo as dynamo
         dynamo._table = None
 
-        yield boto3.resource("dynamodb").Table("forkd-test")
+        yield boto3.resource("dynamodb").Table("hungerly-test")
 
         dynamo._table = None
 

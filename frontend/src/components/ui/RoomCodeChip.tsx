@@ -20,8 +20,8 @@ export function RoomCodeChip() {
   const handleShare = useCallback(async () => {
     if (!roomCode) return;
     const shareData = {
-      title: 'Forkd',
-      text: `Join my Forkd room: ${roomCode}`,
+      title: 'Hungerly',
+      text: `Join my Hungerly room: ${roomCode}`,
     };
     try {
       if (navigator.share) {

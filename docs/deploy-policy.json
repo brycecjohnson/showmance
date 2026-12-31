@@ -20,7 +20,7 @@
         "cloudformation:TagResource"
       ],
       "Resource": [
-        "arn:aws:cloudformation:*:*:stack/forkd/*",
+        "arn:aws:cloudformation:*:*:stack/hungerly/*",
         "arn:aws:cloudformation:*:*:stack/aws-sam-cli-managed-default/*",
         "arn:aws:cloudformation:*:aws:transform/Serverless-2016-10-31"
       ]
@@ -39,8 +39,8 @@
       "Effect": "Allow",
       "Action": "s3:*",
       "Resource": [
-        "arn:aws:s3:::forkd-frontend-*",
-        "arn:aws:s3:::forkd-frontend-*/*",
+        "arn:aws:s3:::hungerly-frontend-*",
+        "arn:aws:s3:::hungerly-frontend-*/*",
         "arn:aws:s3:::aws-sam-cli-managed-default-*",
         "arn:aws:s3:::aws-sam-cli-managed-default-*/*"
       ]
@@ -50,9 +50,9 @@
       "Effect": "Allow",
       "Action": "lambda:*",
       "Resource": [
-        "arn:aws:lambda:*:*:function:forkd-*",
-        "arn:aws:lambda:*:*:layer:forkd-shared",
-        "arn:aws:lambda:*:*:layer:forkd-shared:*"
+        "arn:aws:lambda:*:*:function:hungerly-*",
+        "arn:aws:lambda:*:*:layer:hungerly-shared",
+        "arn:aws:lambda:*:*:layer:hungerly-shared:*"
       ]
     },
     {
@@ -60,8 +60,8 @@
       "Effect": "Allow",
       "Action": "dynamodb:*",
       "Resource": [
-        "arn:aws:dynamodb:*:*:table/forkd",
-        "arn:aws:dynamodb:*:*:table/forkd/*"
+        "arn:aws:dynamodb:*:*:table/hungerly",
+        "arn:aws:dynamodb:*:*:table/hungerly/*"
       ]
     },
     {
@@ -93,7 +93,7 @@
         "iam:ListRolePolicies",
         "iam:ListAttachedRolePolicies"
       ],
-      "Resource": "arn:aws:iam::*:role/forkd-*"
+      "Resource": "arn:aws:iam::*:role/hungerly-*"
     },
     {
       "Sid": "Cdn",

@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what was decided, why, and what it cost.
 
+## 2026-12-30: Rename Forkd to Hungerly
+Bryce found an existing app called Forkd, and the app is growing beyond couples. It was
+renamed before the first deploy because AWS resources can't be renamed later without
+losing their data. The Google key keeps its old parameter name.
+
 ## 2026-12-30: Store place IDs, not restaurant data
 The July design cached Google results for 1 to 30 days and copied names, ratings
 and photos onto each match, on the belief that Google allowed 30 days. Reading the

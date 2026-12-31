@@ -80,7 +80,7 @@ export function SwipePage() {
   return (
     <div className="swipe-page">
       <header className="swipe-page__header">
-        <h1 className="swipe-page__title">Forkd</h1>
+        <h1 className="swipe-page__title">Hungerly</h1>
         <div className="swipe-page__controls">
           <RoomCodeChip />
           <button

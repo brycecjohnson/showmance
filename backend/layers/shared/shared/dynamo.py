@@ -1,4 +1,4 @@
-"""DynamoDB client and helpers for the Forkd single-table design."""
+"""DynamoDB client and helpers for the Hungerly single-table design."""
 
 import os
 import boto3
