@@ -14,6 +14,7 @@ Raw material for writing about it, so it includes the parts that went wrong.
 | Dec 30 | A spec was written for the first deploy, committed, and then built | `docs/specs/first-deploy.md`, PR 4 |
 | Dec 30 | Forkd was renamed Hungerly, because an app called Forkd already existed | `docs/decisions.md` |
 | Dec 30 | First deploy to AWS. Two simulated phones swiped on real restaurants and matched, and the database held only place IDs. It also showed 4-second cold starts, fixed by giving each function more memory | `backend/template.yaml` |
+| Dec 30 | Solo mode, spec first. The first run on the live app showed a line about a partner while the room loaded, which the faster local test had missed | `docs/specs/solo-mode.md`, PR 6 |
 
 ## What the first spec changed
 
@@ -34,4 +35,4 @@ Raw material for writing about it, so it includes the parts that went wrong.
 - The app has been checked in a phone-sized browser, not yet on a real phone.
 - Nobody has used the app for a real dinner.
 - Most of the app was built from a design document, not from specs. Only the
-  first-deploy work was spec first.
+  first-deploy work and solo mode were spec first.

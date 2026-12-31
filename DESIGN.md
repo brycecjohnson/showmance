@@ -191,6 +191,7 @@ the URL fragment so that it never reaches server logs. Leaving the room ends it.
 | POST | `/swipe` | key/field swap (`place_id`), generalized match check |
 | GET | `/matches/{code}` | looks up details live; `?summary=1` skips that for the badge |
 | PATCH | `/matches/{code}/{place_id}` | `visited` instead of `watched` |
+| GET | `/options/{code}?cuisine=` | solo lists: up to 20 nearby places for one cuisine or `any`, from one search, saved ones marked. See `docs/specs/solo-mode.md` |
 | GET | `/tonight/{code}` | reused |
 
 ### What's Reused vs Replaced (from the code inventory)

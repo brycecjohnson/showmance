@@ -223,6 +223,23 @@ Resources:
             Path: /cards/{code}
             Method: GET
 
+  GetOptionsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: hungerly-get-options
+      Handler: app.handler
+      CodeUri: functions/get_options/
+      Timeout: 29
+      MemorySize: 512
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HungerlyApi
+            Path: /options/{code}
+            Method: GET
+
   RecordSwipeFunction:
     Type: AWS::Serverless::Function
     Properties:

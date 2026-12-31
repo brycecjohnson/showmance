@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useRoomContext } from '../context/RoomContext';
 import { RoomSetup } from '../components/room/RoomSetup';
 import { LocationSetup } from '../components/onboarding/LocationSetup';
@@ -19,7 +19,7 @@ type Step = 'location' | 'prices' | 'cuisines' | 'compat' | 'saving';
 export function OnboardingPage() {
   const navigate = useNavigate();
   const routerLocation = useLocation();
-  const { roomCode, room, isSolo, updateLocation, loadRoom } = useRoomContext();
+  const { roomCode, room, isSolo, error, updateLocation, loadRoom } = useRoomContext();
   const jumpToStep = (routerLocation.state as { step?: Step } | null)?.step;
   const [step, setStep] = useState<Step>(jumpToStep ?? 'location');
   // Seed from the room's saved budget so re-entering onboarding mid-flow
@@ -39,8 +39,14 @@ export function OnboardingPage() {
     setStep('prices');
   }
 
+  // Until the room loads we can't tell whether someone is here alone
+  if (!room && !error) {
+    return <div className="onboarding__saving"><Spinner size="lg" /></div>;
+  }
+
   // If onboarding already done, go straight to the deck
   if (isOnboardingComplete() && !jumpToStep) {
+    if (isSolo) return <Navigate to="/options" replace />;
     return (
       <div className="onboarding">
         <h2 className="onboarding__title">Ready to Swipe</h2>
@@ -60,7 +66,11 @@ export function OnboardingPage() {
 
   const handlePricesComplete = (selected: number[]) => {
     setPriceLevels(selected);
-    setStep('cuisines');
+    if (isSolo) {
+      saveSoloBudget(selected);
+    } else {
+      setStep('cuisines');
+    }
   };
 
   const handleCuisinesComplete = (liked: string[], disliked: string[]) => {
@@ -95,6 +105,21 @@ export function OnboardingPage() {
     }
   };
 
+  // Someone alone picks a cuisine from a list instead of swiping through all of them
+  const saveSoloBudget = async (selected: number[]) => {
+    if (!roomCode) return;
+    setStep('saving');
+    try {
+      await savePreferences(roomCode, { price_levels: selected });
+      setOnboardingComplete(true);
+      await loadRoom();
+      navigate('/options');
+    } catch {
+      showToast("Couldn't save your budget. Check your connection and try again.");
+      setStep('prices');
+    }
+  };
+
   const handleCompatComplete = async () => {
     await handleSavePreferences();
   };
@@ -102,7 +127,7 @@ export function OnboardingPage() {
   return (
     <div className="onboarding">
       {step === 'location' && (
-        <LocationSetup onSubmit={handleLocationSubmit} />
+        <LocationSetup onSubmit={handleLocationSubmit} shared={!isSolo} />
       )}
 
       {step === 'prices' && (
@@ -123,7 +148,7 @@ export function OnboardingPage() {
       {step === 'saving' && (
         <div className="onboarding__saving">
           <Spinner size="lg" />
-          <p>Saving your tastes...</p>
+          <p>{isSolo ? 'Saving...' : 'Saving your tastes...'}</p>
         </div>
       )}
 

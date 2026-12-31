@@ -11,6 +11,8 @@ interface LocationSetupProps {
   initialLocation?: RoomLocation | null;
   initialRadiusM?: number;
   submitLabel?: string;
+  /** Whether a partner can change it too */
+  shared?: boolean;
   onSubmit: (params: SetLocationParams) => Promise<void>;
 }
 
@@ -22,6 +24,7 @@ export function LocationSetup({
   initialLocation = null,
   initialRadiusM = 8047,
   submitLabel = 'Continue',
+  shared = true,
   onSubmit,
 }: LocationSetupProps) {
   const [pending, setPending] = useState<PendingLocation | null>(
@@ -108,7 +111,7 @@ export function LocationSetup({
     <div className="location-setup">
       <h2 className="location-setup__title">Where Are You Eating?</h2>
       <p className="location-setup__subtitle">
-        We'll find restaurants near this spot. Either partner can change it later.
+        We'll find restaurants near this spot. {shared ? 'Either partner' : 'You'} can change it later.
       </p>
 
       <Button

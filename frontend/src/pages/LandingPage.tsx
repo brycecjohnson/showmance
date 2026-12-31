@@ -64,9 +64,9 @@ export function LandingPage() {
               <span>or</span>
             </div>
             <Button variant="secondary" fullWidth size="lg" onClick={handleSolo}>
-              Solo Mode
+              Just Me
             </Button>
-            <p className="landing__solo-hint">Build your own list of places to try</p>
+            <p className="landing__solo-hint">Pick a cuisine and see what's nearby</p>
           </>
         )}
 

@@ -4,6 +4,10 @@ Couples restaurant-matching PWA. Tinder-style swiping: a quick cuisine round to
 calibrate tastes, then real nearby restaurants from Google Places. Partners
 swipe independently; mutual right-swipes land in a shared "Places to Try" list.
 
+Solo mode ("Just Me") is a list, not a deck: pick a cuisine, sort nearby places, save
+some. Screens check `isSolo` and must not mention rooms, matches or partners there.
+See `docs/specs/solo-mode.md`.
+
 The repo began as Showmance (movie/TV matching) and was then called Forkd. The name is
 Hungerly everywhere now. The old names remain only as history in the docs, and in the
 Google key's parameter name, `/forkd/google-api-key`.

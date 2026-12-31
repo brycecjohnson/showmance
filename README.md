@@ -6,6 +6,9 @@ A couples restaurant-matching PWA. Swipe on cuisines, then on real nearby
 restaurants — when you both swipe right, it's a match. No more "I don't know,
 where do YOU want to eat?"
 
+Eating alone? "Just Me" skips all that: pick a cuisine and get a list of nearby places
+to sort and save.
+
 - [`DESIGN.md`](DESIGN.md): the product and how it is built
 - [`docs/specs/`](docs/specs): one spec per piece of work, written before the code
 - [`docs/decisions.md`](docs/decisions.md): what was decided, why, and what it cost

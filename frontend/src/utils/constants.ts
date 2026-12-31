@@ -34,6 +34,9 @@ export const CUISINES: readonly CuisineOption[] = [
   { id: 'dessert', name: 'Dessert', emoji: '🍰', color: '#d81b60' },
 ] as const;
 
+/** Stands for every cuisine when asking for options. */
+export const ANY_CUISINE = 'any';
+
 export const PRICE_LEVELS = [
   { level: 1, label: '$', description: 'Cheap eats' },
   { level: 2, label: '$$', description: 'Casual' },

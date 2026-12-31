@@ -7,6 +7,7 @@ export type SortOption = 'matched_at' | 'rating' | 'distance';
 
 interface MatchFiltersProps {
   matches: Match[];
+  isSolo: boolean;
   selectedCuisine: string | null;
   selectedPrice: number | null;
   sortBy: SortOption;
@@ -19,6 +20,7 @@ interface MatchFiltersProps {
 
 export function MatchFilters({
   matches,
+  isSolo,
   selectedCuisine,
   selectedPrice,
   sortBy,
@@ -86,7 +88,7 @@ export function MatchFilters({
           value={sortBy}
           onChange={(e) => onSortChange(e.target.value as SortOption)}
         >
-          <option value="matched_at">Date Matched</option>
+          <option value="matched_at">{isSolo ? 'Date Saved' : 'Date Matched'}</option>
           <option value="rating">Rating</option>
           <option value="distance">Distance</option>
         </select>
