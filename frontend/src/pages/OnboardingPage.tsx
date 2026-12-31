@@ -19,7 +19,7 @@ type Step = 'location' | 'prices' | 'cuisines' | 'compat' | 'saving';
 export function OnboardingPage() {
   const navigate = useNavigate();
   const routerLocation = useLocation();
-  const { roomCode, room, isSolo, isLoading, updateLocation, loadRoom } = useRoomContext();
+  const { roomCode, room, isSolo, error, updateLocation, loadRoom } = useRoomContext();
   const jumpToStep = (routerLocation.state as { step?: Step } | null)?.step;
   const [step, setStep] = useState<Step>(jumpToStep ?? 'location');
   // Seed from the room's saved budget so re-entering onboarding mid-flow
@@ -39,10 +39,14 @@ export function OnboardingPage() {
     setStep('prices');
   }
 
+  // Until the room loads we can't tell whether someone is here alone
+  if (!room && !error) {
+    return <div className="onboarding__saving"><Spinner size="lg" /></div>;
+  }
+
   // If onboarding already done, go straight to the deck
   if (isOnboardingComplete() && !jumpToStep) {
     if (isSolo) return <Navigate to="/options" replace />;
-    if (!room && isLoading) return <div className="onboarding"><Spinner size="lg" /></div>;
     return (
       <div className="onboarding">
         <h2 className="onboarding__title">Ready to Swipe</h2>
